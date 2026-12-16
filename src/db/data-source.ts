@@ -12,26 +12,46 @@ import { Offer } from './entities/offer.entity';
 import { Route } from './entities/route.entity';
 import { Run } from './entities/run.entity';
 
-export const AppDataSource = new DataSource({
-  type: 'mysql',
-  host: config.database.host,
-  port: config.database.port,
-  username: config.database.user,
-  password: config.database.password,
-  database: config.database.name,
-  entities: [Route, Check, Offer, Notification, Run, CambioCotacao, CambioOperacao, CambioAlerta, CriptoOperacao],
-  synchronize: config.database.synchronize,
-  logging: config.database.logging,
-  charset: 'utf8mb4',
-  /* Instantes viajam em UTC nos dois sentidos: assim a hora gravada nao muda
-     de significado se o fuso do Windows mudar. */
-  timezone: 'Z',
-  extra: {
-    /* Colunas DATE voltam como "YYYY-MM-DD" cru. Data de voo e dia de
-       calendario — passar por Date so criaria chance de trocar o dia. */
-    dateStrings: ['DATE'],
-  },
-});
+const entidades = [
+  Route, Check, Offer, Notification, Run,
+  CambioCotacao, CambioOperacao, CambioAlerta, CriptoOperacao,
+];
+
+/**
+ * SQLite (padrao) e um arquivo em data/: o bot do GitHub Actions consegue
+ * levar o banco de uma execucao para outra pelo cache do Actions. MySQL
+ * continua disponivel com DB_TYPE=mysql, para o painel de quem ja tem o
+ * servidor no ar.
+ */
+export const AppDataSource =
+  config.database.type === 'mysql'
+    ? new DataSource({
+        type: 'mysql',
+        host: config.database.host,
+        port: config.database.port,
+        username: config.database.user,
+        password: config.database.password,
+        database: config.database.name,
+        entities: entidades,
+        synchronize: config.database.synchronize,
+        logging: config.database.logging,
+        charset: 'utf8mb4',
+        /* Instantes viajam em UTC nos dois sentidos: assim a hora gravada nao muda
+           de significado se o fuso do Windows mudar. */
+        timezone: 'Z',
+        extra: {
+          /* Colunas DATE voltam como "YYYY-MM-DD" cru. Data de voo e dia de
+             calendario — passar por Date so criaria chance de trocar o dia. */
+          dateStrings: ['DATE'],
+        },
+      })
+    : new DataSource({
+        type: 'better-sqlite3',
+        database: config.paths.db,
+        entities: entidades,
+        synchronize: config.database.synchronize,
+        logging: config.database.logging,
+      });
 
 const CONNECT_ATTEMPTS = 12;
 const CONNECT_WAIT_MS = 5_000;
@@ -44,7 +64,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * deixaria o monitor fora do ar ate alguem reparar e reiniciar na mao.
  */
 export async function initDatabase(): Promise<void> {
-  const alvo = `mysql://${config.database.host}:${config.database.port}/${config.database.name}`;
+  const alvo =
+    config.database.type === 'mysql'
+      ? `mysql://${config.database.host}:${config.database.port}/${config.database.name}`
+      : `sqlite://${config.paths.db}`;
 
   for (let attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt++) {
     try {

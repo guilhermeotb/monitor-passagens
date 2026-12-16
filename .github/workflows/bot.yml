@@ -1,0 +1,59 @@
+# Bot do Telegram: um ciclo por execucao (comandos pendentes + rodada da agenda).
+#
+# O estado (rotas, historico, offset dos comandos) vive em data/ e sobrevive
+# entre execucoes pelo cache do Actions — o runner e descartavel.
+#
+# Secrets necessarios (Settings > Secrets and variables > Actions):
+#   TELEGRAM_BOT_TOKEN   token do BotFather (obrigatorio)
+#   TELEGRAM_CHAT_ID     dono dos comandos e dos alertas (opcional; sem ele o
+#                        bot aprende o chat de quem mandou /start)
+#   TRAVELPAYOUTS_TOKEN  para consultar passagens (opcional)
+#   AMADEUS_CLIENT_ID / AMADEUS_CLIENT_SECRET  provedor secundario (opcional)
+name: Bot do Telegram
+
+on:
+  schedule:
+    # A cada meia hora. O agendamento real das consultas (horario + janela de
+    # tolerancia) e decidido pelo banco — esta execucao so verifica se chegou a hora.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: bot-telegram
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # O banco e o offset dos comandos moram em data/; sem o cache cada
+      # execucao nasceria do zero e os alertas de queda nunca disparariam.
+      - name: Restaurar estado (banco + offset)
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: bot-data-${{ github.run_id }}
+          restore-keys: bot-data-
+
+      - name: Rodar o bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
+          AMADEUS_CLIENT_ID: ${{ secrets.AMADEUS_CLIENT_ID }}
+          AMADEUS_CLIENT_SECRET: ${{ secrets.AMADEUS_CLIENT_SECRET }}
+          BACKUP_ENABLED: 'false'
+        run: npm run bot

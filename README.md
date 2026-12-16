@@ -312,6 +312,48 @@ Para remover (limpa os dois métodos): `npm run uninstall-startup`.
 
 ---
 
+## Rodando no GitHub Actions
+
+O bot é uma adaptação do projeto original — o **Monitor de Passagens**, este
+mesmo repositório em sua forma local, com painel web e agendador no Windows —
+para rodar nos servidores do GitHub, sem PC ligado: o mesmo motor de consultas,
+alertas e agenda descrito nas seções abaixo vira bot sob demanda. O workflow
+`.github/workflows/bot.yml` roda a cada meia hora, atende os comandos pendentes
+e, quando é hora, faz a rodada de consultas — a agenda continua sendo decidida
+pelo banco, então não há consulta repetida.
+
+### Configurando
+
+1. Crie o bot com o [@BotFather](https://t.me/BotFather) (`/newbot`) e copie o token.
+2. Cadastre os secrets em **Settings → Secrets and variables → Actions**:
+   - `TELEGRAM_BOT_TOKEN` — o token do passo anterior (obrigatório);
+   - `TELEGRAM_CHAT_ID` — quem recebe comandos e alertas (opcional; sem ele o
+     bot aprende o chat de quem manda `/start` e responde o id na conversa);
+   - `TRAVELPAYOUTS_TOKEN`, `AMADEUS_CLIENT_ID`, `AMADEUS_CLIENT_SECRET` —
+     fontes de preço, opcionais.
+3. Mande `/start` para o bot e rode o workflow
+   (**Actions → Bot do Telegram → Run workflow**), ou espere a próxima meia hora.
+
+### Como o estado sobrevive
+
+O runner é descartável: o banco (`data/passagens.db`) e o offset dos comandos
+moram em `data/`, e o workflow guarda e restaura a pasta com `actions/cache`.
+A primeira execução, sem cache, começa com o banco vazio e atende só comandos
+da última hora — nada de responder mensagem velha de 24h atrás.
+
+### Comandos
+
+`/ajuda` · `/rotas` · `/rota FOR GRU 2026-05-10 [volta] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]` · `/remover <id>` · `/checar [id]` · `/cambio` · `/cripto` · `/status`
+
+### SQLite no Actions, MySQL no Windows
+
+Por padrão o projeto usa **SQLite** (`DB_TYPE` ausente): um arquivo, sem
+servidor — é o que o bot precisa. O painel com MySQL continua funcionando
+normalmente; basta `DB_TYPE=mysql` no `.env`. O código é o mesmo nos dois
+modos, e `npm run migrar-mysql` leva os dados do SQLite para o MySQL.
+
+---
+
 ## Como funciona
 
 ```
@@ -325,7 +367,7 @@ node-cron aguarda a próxima hora cheia
    ↓
 para cada rota ativa: cada dia da janela × provedor 1 → (falhou?) provedor 2
    ↓
-grava todas as ofertas no MySQL, marcando quais atendem aos filtros da rota
+grava todas as ofertas no banco, marcando quais atendem aos filtros da rota
    ↓
 compara o melhor preço elegível com: consulta anterior · mínimo histórico · seu limite
    ↓
@@ -504,8 +546,10 @@ vez de cronometrar no escuro quanto ela demoraria.
 
 ## Banco
 
-MySQL 8 com TypeORM. As entities estão em `src/db/entities/` e são a única
-definição do esquema — não há SQL de criação escrito à mão.
+TypeORM com dois backends suportados: **SQLite** (padrão, `DB_TYPE` ausente —
+arquivo `data/passagens.db`, sem servidor) e **MySQL 8** (`DB_TYPE=mysql`).
+As entities estão em `src/db/entities/` e são a única definição do esquema —
+não há SQL de criação escrito à mão.
 
 `routes` (rotas cadastradas) · `checks` (uma linha por consulta, com duração,
 provedor, status e erro) · `offers` (as ofertas retornadas, com flag de

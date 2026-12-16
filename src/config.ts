@@ -68,6 +68,14 @@ export const config = {
         : 'https://test.api.amadeus.com',
   },
   database: {
+    /**
+     * "sqlite" (padrao) usa um arquivo em data/ — zero infraestrutura, e o bot
+     * do GitHub Actions leva ele de uma execucao para outra pelo cache.
+     * "mysql" e para quem ja tem o servidor no ar (painel no Windows).
+     */
+    type: (process.env.DB_TYPE || 'sqlite').toLowerCase() === 'mysql'
+      ? ('mysql' as const)
+      : ('sqlite' as const),
     host: process.env.DB_HOST || '127.0.0.1',
     port: num('DB_PORT', 3306),
     user: process.env.DB_USER || 'root',

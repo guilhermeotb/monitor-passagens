@@ -13,44 +13,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { config } from '../config';
-
-const API = 'https://api.telegram.org';
+import { type Chat, chamar, type Update } from '../infra/telegram';
 
 function argumento(nome: string): string | undefined {
   const i = process.argv.indexOf(`--${nome}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
-}
-
-interface Resposta<T> {
-  ok: boolean;
-  result?: T;
-  description?: string;
-}
-
-interface Chat {
-  id: number | string;
-  type: string;
-  first_name?: string;
-  title?: string;
-}
-
-interface Update {
-  message?: { chat: Chat };
-  channel_post?: { chat: Chat };
-}
-
-async function chamar<T>(token: string, metodo: string, corpo?: unknown): Promise<T> {
-  const res = await fetch(`${API}/bot${token}/${metodo}`, {
-    method: corpo ? 'POST' : 'GET',
-    headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-
-  const dados = (await res.json()) as Resposta<T>;
-  if (!dados.ok) {
-    throw new Error(`${metodo}: ${dados.description ?? `HTTP ${res.status}`}`);
-  }
-  return dados.result as T;
 }
 
 /** Grava a chave preservando o resto do arquivo (e os comentarios). */

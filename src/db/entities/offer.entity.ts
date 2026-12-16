@@ -36,7 +36,7 @@ export class Offer {
   @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalToNumber })
   price: number;
 
-  @Column({ type: 'char', length: 3 })
+  @Column({ type: 'varchar', length: 3 })
   currency: string;
 
   @Column({ type: 'varchar', length: 120, nullable: true })

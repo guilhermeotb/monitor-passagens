@@ -1,7 +1,16 @@
+import * as fs from 'fs';
+import { config } from '../config';
 import { AppDataSource } from '../db/data-source';
 import { Offer } from '../db/entities/offer.entity';
 import { dateOnly } from '../db/transformers';
 import { checkRepository } from './check.repository';
+
+/**
+ * Limite da poda como texto "YYYY-MM-DD HH:MM:SS" em UTC: MySQL e SQLite
+ * comparam igual, e o better-sqlite3 nao aceita objeto Date como parametro.
+ */
+const limiteUtc = (dias: number): string =>
+  new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
 
 /** Uma oferta pronta para gravar: sem id, com a elegibilidade ja decidida. */
 export interface NewOffer {
@@ -167,8 +176,6 @@ export class OfferRepository {
   async pruneOld(dias: number): Promise<number> {
     if (dias <= 0) return 0;
 
-    const limite = new Date(Date.now() - dias * 86_400_000);
-
     const resultado: { affectedRows?: number } = await this.repo.query(
       `DELETE FROM offers WHERE id IN (
          SELECT id FROM (
@@ -183,7 +190,7 @@ export class OfferRepository {
          ) AS ranqueadas
          WHERE ranqueadas.posicao > 1
        )`,
-      [limite],
+      [limiteUtc(dias)],
     );
 
     return resultado.affectedRows ?? 0;
@@ -193,7 +200,6 @@ export class OfferRepository {
   async contarPodaveis(dias: number): Promise<number> {
     if (dias <= 0) return 0;
 
-    const limite = new Date(Date.now() - dias * 86_400_000);
     const [linha] = await this.repo.query(
       `SELECT COUNT(*) AS n FROM (
          SELECT ROW_NUMBER() OVER (
@@ -205,7 +211,7 @@ export class OfferRepository {
          WHERE c.checked_at < ?
        ) AS ranqueadas
        WHERE ranqueadas.posicao > 1`,
-      [limite],
+      [limiteUtc(dias)],
     );
 
     return Number(linha?.n ?? 0);
@@ -217,6 +223,11 @@ export class OfferRepository {
    * muda o tamanho em disco, que e justamente o que se quer resolver aqui.
    */
   async compactarTabela(): Promise<void> {
+    if (config.database.type !== 'mysql') {
+      /* O equivalente no SQLite: reescreve o arquivo e devolve o espaco livre. */
+      await this.repo.query('VACUUM');
+      return;
+    }
     await this.repo.query('OPTIMIZE TABLE offers');
   }
 
@@ -230,11 +241,18 @@ export class OfferRepository {
    * porque a proxima consulta pode sair por outra conexao do pool.
    */
   async tamanho(): Promise<{ linhas: number; bytes: number }> {
-    await this.repo.query('ANALYZE TABLE offers');
-
     const [linhas] = await this.repo.query<Array<{ n: string }>>(
       'SELECT COUNT(*) AS n FROM offers',
     );
+
+    if (config.database.type !== 'mysql') {
+      /* SQLite nao tem information_schema; o arquivo inteiro e a melhor medida
+         disponivel — a tabela de ofertas e a maior parte dele. */
+      return { linhas: Number(linhas?.n ?? 0), bytes: fs.statSync(config.paths.db).size };
+    }
+
+    await this.repo.query('ANALYZE TABLE offers');
+
     const [tamanho] = await this.repo.query<Array<{ bytes: string | null }>>(
       `SELECT data_length + index_length AS bytes
        FROM information_schema.tables

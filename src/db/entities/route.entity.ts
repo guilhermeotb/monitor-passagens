@@ -11,10 +11,10 @@ export class Route {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: 'char', length: 3 })
+  @Column({ type: 'varchar', length: 3 })
   origin: string;
 
-  @Column({ type: 'char', length: 3 })
+  @Column({ type: 'varchar', length: 3 })
   destination: string;
 
   @Column({ type: 'date', transformer: dateOnly })

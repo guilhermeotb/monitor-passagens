@@ -87,11 +87,12 @@ export class SchedulerService {
   }
 
   /**
-   * node-cron so dispara com o processo vivo. Se o PC estava desligado as 08:00,
-   * aquela consulta simplesmente nao aconteceu — aqui recuperamos na inicializacao.
+   * Roda os horarios de hoje que ainda nao aconteceram. O node-cron so dispara
+   * com o processo vivo: se o PC estava desligado as 08:00, a consulta nao
+   * aconteceu — aqui recuperamos na inicializacao e no bot do GitHub Actions.
    * Varios horarios perdidos geram UMA consulta, nao uma por horario.
    */
-  private async catchUpMissed(): Promise<void> {
+  async runIfDue(trigger: string): Promise<void> {
     const now = nowInZone();
     const nowMinutes = now.hour * 60 + now.minute;
 
@@ -113,7 +114,7 @@ export class SchedulerService {
     const stamp = new Date();
     for (const slot of missed) await runRepository.mark(slot.key, stamp);
 
-    await this.runOnce('catch-up');
+    await this.runOnce(trigger);
   }
 
   /**
@@ -133,6 +134,9 @@ export class SchedulerService {
    */
   private async backupIfDue(motivo: string): Promise<void> {
     if (!config.backup.enabled) return;
+    /* O dump e especifico do MySQL (mysqldump). Com SQLite a copia e o proprio
+       arquivo data/passagens.db — no Actions o cache ja o leva adiante. */
+    if (config.database.type !== 'mysql') return;
 
     const ultimo = backupService.ultimo();
     const idadeHoras = ultimo
@@ -205,7 +209,7 @@ export class SchedulerService {
       );
     }
 
-    await this.catchUpMissed();
+    await this.runIfDue('catch-up');
     await this.manutencaoDiaria('recuperado na inicializacao');
   }
 }
