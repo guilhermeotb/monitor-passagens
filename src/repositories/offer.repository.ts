@@ -25,6 +25,8 @@ export interface NewOffer {
   stops_ret: number | null;
   depart_at: Date | null;
   return_at: Date | null;
+  arrival_at: Date | null;
+  via: string | null;
   link: string | null;
   eligible: number;
   source: string | null;
@@ -41,6 +43,8 @@ export interface OfferView {
   stops_ret: number | null;
   depart_at: string | null;
   return_at: string | null;
+  arrival_at: string | null;
+  via: string | null;
   link: string | null;
   source: string | null;
 }
@@ -67,6 +71,8 @@ const COLUNAS_DA_VIEW = {
   stops_ret: true,
   depart_at: true,
   return_at: true,
+  arrival_at: true,
+  via: true,
   link: true,
   source: true,
 } as const;
@@ -84,6 +90,8 @@ function toView(offer: Offer): OfferView {
     stops_ret: offer.stops_ret,
     depart_at: iso(offer.depart_at),
     return_at: iso(offer.return_at),
+    arrival_at: iso(offer.arrival_at),
+    via: offer.via,
     link: offer.link,
     source: offer.source,
   };

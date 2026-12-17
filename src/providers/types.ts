@@ -24,6 +24,13 @@ export interface Offer {
   stopsRet: number | null;
   departAt: string | null;
   returnAt: string | null;
+  /** Chegada do trecho de ida (horario local); null quando a fonte nao informa. */
+  arrivalAt: string | null;
+  /**
+   * Aeroportos de conexao da ida, separados por virgula ("SSA, REC").
+   * null quando a fonte nao informa; direto se da pelo `stopsOut === 0`.
+   */
+  via: string | null;
   link: string | null;
   raw: unknown;
   /** Preenchido pelo orquestrador: qual provedor trouxe esta oferta. */

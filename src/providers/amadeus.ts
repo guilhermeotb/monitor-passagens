@@ -41,6 +41,16 @@ function checkedBagsOf(offer: any): number | null {
   return null;
 }
 
+/** Aeroportos de conexao da ida: chegadas dos trechos intermediarios; null em direto. */
+function viaDeSegmentos(segments: any[] | undefined): string | null {
+  if (!segments || segments.length < 2) return null;
+  const codes = segments
+    .slice(0, -1)
+    .map((s) => s?.arrival?.airportCode ?? s?.departure?.airportCode)
+    .filter(Boolean);
+  return codes.length ? codes.join(', ') : null;
+}
+
 /**
  * Amadeus Self-Service — Flight Offers Search.
  * Precos de GDS: mais precisos, mas nao cobrem tarifas exclusivas
@@ -92,6 +102,8 @@ export const amadeus: PriceProvider = {
           stopsRet: ret?.segments ? ret.segments.length - 1 : null,
           departAt: out?.segments?.[0]?.departure?.at ?? null,
           returnAt: ret?.segments?.[0]?.departure?.at ?? null,
+          arrivalAt: out?.segments?.at(-1)?.arrival?.at ?? null,
+          via: viaDeSegmentos(out?.segments),
           link: null, // Amadeus nao devolve deep link de compra
           raw: r,
         };

@@ -61,6 +61,13 @@ export class Offer {
   @Column({ type: 'datetime', precision: 3, nullable: true })
   return_at: Date | null;
 
+  @Column({ type: 'datetime', precision: 3, nullable: true })
+  arrival_at: Date | null;
+
+  /** Aeroportos de conexao da ida, separados por virgula; NULL = fonte nao informa. */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  via: string | null;
+
   @Column({ type: 'text', nullable: true })
   link: string | null;
 

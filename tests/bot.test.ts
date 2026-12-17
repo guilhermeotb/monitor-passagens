@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dividirMensagem, formatarRotas, parseArgsRota, parseComando } from '../src/cli/bot';
+import { dividirMensagem, formatarRotas, formatarResultado, parseArgsRota, parseComando } from '../src/cli/bot';
 import type { RouteSummary } from '../src/services/route.service';
 
 function rota(campos: Partial<RouteSummary> = {}): RouteSummary {
@@ -142,4 +142,103 @@ test('formatarRotas marca a rota que tem relatorio de horario', () => {
 
   const semHora = formatarRotas([rota({ report_time: null })]).replace(/\u00A0/g, ' ');
   assert.ok(!semHora.includes('🕐'));
+});
+
+test('formatarRotas esconde a linha de voo quando nao ha melhor oferta', () => {
+  const texto = formatarRotas([rota()]);
+  assert.ok(!texto.includes('🕐'));
+  assert.ok(!texto.includes('Ver oferta'));
+});
+
+test('formatarRotas mostra horarios, cia e conexao da melhor oferta', () => {
+  const texto = formatarRotas([
+    rota({
+      bestOffer: {
+        price: 380,
+        currency: 'BRL',
+        airline: 'Gol',
+        cabin: 'ECONOMY',
+        checked_bags: null,
+        stops_out: 1,
+        stops_ret: null,
+        depart_at: '2026-12-20T08:25:00.000Z',
+        return_at: null,
+        arrival_at: '2026-12-20T10:50:00.000Z',
+        via: 'REC',
+        link: 'https://exemplo.com/oferta',
+        source: 'kiwi',
+      },
+    }),
+  ]);
+  assert.ok(texto.includes('Gol'));
+  assert.ok(texto.includes('conexao REC'));
+  assert.ok(texto.includes('Ver oferta'));
+  /* O horario exato depende do fuso de quem roda o teste — so a forma. */
+  assert.ok(/🕐 \d{2}:\d{2}/.test(texto));
+});
+
+test('formatarResultado mostra onde, data, preco e detalhes do voo', () => {
+  const texto = formatarResultado([
+    {
+      routeId: 1,
+      status: 'ok',
+      provider: 'kiwi',
+      bestPrice: 380,
+      bestDate: '2026-12-20',
+      bestLink: 'https://exemplo.com/oferta',
+      origin: 'FOR',
+      destination: 'BSB',
+      bestAirline: 'Gol Transportes Aereos',
+      bestDepartAt: '2026-12-20T05:25:00',
+      bestArrivalAt: '2026-12-20T07:50:00',
+      bestVia: null,
+      bestStops: 0,
+      previousBest: 420,
+    },
+  ]).replace(/\u00A0/g, ' ');
+  assert.ok(texto.includes('FOR→BSB'));
+  assert.ok(texto.includes('20/12'));
+  assert.ok(texto.includes('R$ 380'));
+  assert.ok(texto.includes('(antes R$ 420)'));
+  assert.ok(texto.includes('05:25 → 07:50'));
+  assert.ok(texto.includes('Gol Transportes Aereos'));
+  assert.ok(texto.includes('direto'));
+  assert.ok(texto.includes('Ver oferta'));
+});
+
+test('formatarResultado marca conexao quando ha escala', () => {
+  const texto = formatarResultado([
+    {
+      routeId: 2,
+      status: 'ok',
+      bestPrice: 500,
+      provider: 'google',
+      origin: 'FOR',
+      destination: 'SSA',
+      bestVia: 'REC',
+      bestStops: 1,
+    },
+  ]);
+  assert.ok(texto.includes('conexao REC'));
+  assert.ok(!texto.includes('direto'));
+});
+
+test('formatarResultado nao inventa horario nem link quando faltam', () => {
+  const texto = formatarResultado([
+    { routeId: 3, status: 'ok', bestPrice: 400, provider: 'kiwi', bestAirline: 'Azul', bestStops: 0 },
+  ]);
+  assert.ok(!texto.includes('🕐'));
+  assert.ok(!texto.includes('Ver oferta'));
+  assert.ok(texto.includes('Azul'));
+  assert.ok(texto.includes('direto'));
+});
+
+test('formatarResultado identifica a rota mesmo sem oferta ou com erro', () => {
+  const texto = formatarResultado([
+    { routeId: 4, status: 'empty', origin: 'FOR', destination: 'SSA' },
+    { routeId: 5, status: 'error', origin: 'FOR', destination: 'SSA', error: 'timeout <dos provedores>' },
+  ]);
+  assert.ok(texto.includes('rota #4 FOR→SSA'));
+  assert.ok(texto.includes('rota #5 FOR→SSA'));
+  assert.ok(texto.includes('timeout &lt;dos provedores&gt;'));
 });

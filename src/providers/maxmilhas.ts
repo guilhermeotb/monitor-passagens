@@ -138,6 +138,11 @@ function toOffer(raw: any, dictionaries: any, link: string): Offer | null {
     stopsRet: back && typeof back.totalStops === 'number' ? back.totalStops : null,
     departAt: out.departure?.dateTime ?? null,
     returnAt: back?.departure?.dateTime ?? null,
+    /* O BFF esta retornando 403 (Cloudflare) e o formato nao pode ser
+       conferido ao vivo: chegada por simetria com a saida; conexao sem
+       campo confirmado. Null-safe — o que nao existir some da tela. */
+    arrivalAt: out.arrival?.dateTime ?? null,
+    via: null,
     link,
     raw,
   };

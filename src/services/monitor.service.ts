@@ -18,6 +18,15 @@ export interface CheckResult {
   bestDate?: string | null;
   /** Link da melhor oferta — o relatorio de horario manda junto. */
   bestLink?: string | null;
+  origin?: string;
+  destination?: string;
+  /** Da melhor oferta: cia, horarios locais como a fonte informou e conexao. */
+  bestAirline?: string | null;
+  bestDepartAt?: string | null;
+  bestArrivalAt?: string | null;
+  /** Aeroportos de conexao da ida ("SSA, REC"); null quando a fonte nao informa. */
+  bestVia?: string | null;
+  bestStops?: number | null;
   /** Quantos dias foram consultados nesta rodada. */
   datesSearched?: number;
   previousBest?: number | null;
@@ -71,6 +80,8 @@ function toRow(
     stops_ret: offer.stopsRet,
     depart_at: asDate(offer.departAt),
     return_at: asDate(offer.returnAt),
+    arrival_at: asDate(offer.arrivalAt),
+    via: offer.via,
     link: offer.link,
     eligible: isEligible(offer, route, dias) ? 1 : 0,
     source: offer.source ?? null,
@@ -190,6 +201,13 @@ export class MonitorService {
       bestPrice: best.price,
       bestDate,
       bestLink: best.link,
+      origin: route.origin,
+      destination: route.destination,
+      bestAirline: best.airline,
+      bestDepartAt: best.departAt,
+      bestArrivalAt: best.arrivalAt,
+      bestVia: best.via,
+      bestStops: best.stopsOut,
       datesSearched: janela.dates.length,
       previousBest,
       allTimeLow,

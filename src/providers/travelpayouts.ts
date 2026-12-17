@@ -54,6 +54,8 @@ export const travelpayouts: PriceProvider = {
         stopsRet: typeof r.return_transfers === 'number' ? r.return_transfers : null,
         departAt: r.departure_at ?? null,
         returnAt: r.return_at ?? null,
+        arrivalAt: null, // o cache da aviasales nao traz horario de chegada
+        via: null, // nem as cidades de conexao
         link: r.link ? `https://www.aviasales.com${r.link}` : null,
         raw: r,
       }));

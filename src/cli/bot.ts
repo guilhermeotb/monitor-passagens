@@ -97,6 +97,44 @@ export function dividirMensagem(texto: string, limite = 4000): string[] {
   return partes;
 }
 
+/** Horario da fonte (local ingenuo): "2026-12-20T05:25:00" -> "05:25". */
+function horaLocal(valor: string | null | undefined): string | null {
+  return /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})/.exec(valor ?? '')?.[1] ?? null;
+}
+
+/** Horario do banco (ISO em UTC): converte para HH:MM no fuso local. */
+function horaBanco(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime())
+    ? null
+    : data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+/**
+ * Linha de detalhes do voo — horarios, cia, direto/conexao e link de consulta.
+ * null quando nao ha nada para mostrar: a linha some e a mensagem nao polui.
+ */
+function linhaVoo(voo: {
+  hora?: string | null;
+  chegada?: string | null;
+  cia?: string | null;
+  via?: string | null;
+  paradas?: number | null;
+  link?: string | null;
+}): string | null {
+  const partes: string[] = [];
+  if (voo.hora || voo.chegada) {
+    partes.push(`🕐 ${voo.hora ?? '--:--'}${voo.chegada ? ` → ${voo.chegada}` : ''}`);
+  }
+  if (voo.cia) partes.push(escaparHtml(voo.cia));
+  if (voo.via) partes.push(`conexao ${escaparHtml(voo.via)}`);
+  else if (voo.paradas === 0) partes.push('direto');
+  else if (voo.paradas != null && voo.paradas > 0) partes.push(`${voo.paradas} conexao(s)`);
+  if (voo.link) partes.push(`<a href="${escaparHtml(voo.link)}">🔗 Ver oferta</a>`);
+  return partes.length ? partes.join(' · ') : null;
+}
+
 export function formatarRotas(rotas: RouteSummary[]): string {
   if (rotas.length === 0) return '🗺️ Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10';
   const linhas = rotas.map((r) => {
@@ -107,9 +145,21 @@ export function formatarRotas(rotas: RouteSummary[]): string {
     const inativa = r.active ? '' : ' · 💤 inativa';
     const modo = r.alert_mode === 'completa' ? ' · 🔔 completa' : '';
     const hora = r.report_time ? ` · 🕐 ${r.report_time}` : '';
+    /* Detalhes do ultimo voo melhor: so ganham linha quando ha o que mostrar. */
+    const voo = r.bestOffer
+      ? linhaVoo({
+          hora: horaBanco(r.bestOffer.depart_at),
+          chegada: horaBanco(r.bestOffer.arrival_at),
+          cia: r.bestOffer.airline,
+          via: r.bestOffer.via,
+          paradas: r.bestOffer.stops_out,
+          link: r.bestOffer.link,
+        })
+      : null;
     return (
       `✈️ <b>#${r.id}</b> ${r.origin}→${r.destination}${volta} ${r.depart_date}${janela}` +
-      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${modo}${hora}${inativa}`
+      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${modo}${hora}${inativa}` +
+      (voo ? `\n  ${voo}` : '')
     );
   });
   return `🗺️ <b>Rotas</b> (${rotas.length})\n\n${linhas.join('\n')}`;
@@ -117,12 +167,27 @@ export function formatarRotas(rotas: RouteSummary[]): string {
 
 export function formatarResultado(resultados: CheckResult[]): string {
   const linhas = resultados.map((r) => {
+    const onde = r.origin && r.destination ? ` ${r.origin}→${r.destination}` : '';
     if (r.status === 'ok' && r.bestPrice != null) {
       const anterior = r.previousBest != null ? ` <i>(antes ${brl(r.previousBest)})</i>` : '';
-      return `✅ rota #${r.routeId}: <b>${brl(r.bestPrice)}</b>${anterior} via ${r.provider}`;
+      const data = r.bestDate ? ` · ${r.bestDate.slice(8, 10)}/${r.bestDate.slice(5, 7)}` : '';
+      const voo = linhaVoo({
+        hora: horaLocal(r.bestDepartAt),
+        chegada: horaLocal(r.bestArrivalAt),
+        cia: r.bestAirline,
+        via: r.bestVia,
+        paradas: r.bestStops,
+        link: r.bestLink,
+      });
+      return (
+        `✅ rota #${r.routeId}${onde}${data} · <b>${brl(r.bestPrice)}</b>${anterior} via ${r.provider}` +
+        (voo ? `\n  ${voo}` : '')
+      );
     }
-    if (r.status === 'empty') return `🤷 rota #${r.routeId}: nenhuma oferta atendeu aos filtros`;
-    return `❌ rota #${r.routeId}: ERRO — ${escaparHtml(r.error ?? 'falha sem detalhe')}`;
+    if (r.status === 'empty') {
+      return `🤷 rota #${r.routeId}${onde}: nenhuma oferta atendeu aos filtros`;
+    }
+    return `❌ rota #${r.routeId}${onde}: ERRO — ${escaparHtml(r.error ?? 'falha sem detalhe')}`;
   });
   return `🔍 <b>Consulta</b>\n\n${linhas.join('\n')}`;
 }

@@ -100,6 +100,13 @@ function carriersOf(segments: Segment[]): string | null {
   return names.length ? names.join(' + ') : null;
 }
 
+/** Aeroportos de conexao da ida: destinos dos trechos intermediarios; null em direto. */
+function viaOf(segments: Segment[]): string | null {
+  if (segments.length < 2) return null;
+  const codes = segments.slice(0, -1).map((s) => s.destination?.station?.code).filter(Boolean);
+  return codes.length ? codes.join(', ') : null;
+}
+
 function bookingLink(itinerary: any): string | null {
   const url = itinerary?.bookingOptions?.edges?.[0]?.node?.bookingUrl;
   if (!url) return null;
@@ -206,6 +213,8 @@ export const kiwi: PriceProvider = {
           stopsRet: inSegments.length ? inSegments.length - 1 : null,
           departAt: outSegments[0]?.source?.localTime ?? null,
           returnAt: inSegments[0]?.source?.localTime ?? null,
+          arrivalAt: outSegments.at(-1)?.destination?.localTime ?? null,
+          via: viaOf(outSegments),
           link: bookingLink(it),
           raw: it,
         };

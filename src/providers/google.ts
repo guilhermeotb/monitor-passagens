@@ -132,6 +132,12 @@ function toOffer(raw: any, link: string): Offer | null {
     stopsOut: legs.length - 1,
     stopsRet: null,
     departAt: localTime(legs[0]?.[20], legs[0]?.[8]),
+    // Chegada do ultimo trecho; conexao = destinos dos trechos intermediarios.
+    arrivalAt: localTime(legs.at(-1)?.[21], legs.at(-1)?.[10]),
+    via:
+      legs.length > 1
+        ? legs.slice(0, -1).map((l) => l?.[6]).filter(Boolean).join(', ') || null
+        : null,
     returnAt: null,
     link,
     raw: { flights: legs.map((l) => `${l?.[22]?.[0]}${l?.[22]?.[1]} ${l?.[3]}->${l?.[6]}`) },
