@@ -91,79 +91,95 @@ export function dividirMensagem(texto: string, limite = 4000): string[] {
 }
 
 export function formatarRotas(rotas: RouteSummary[]): string {
-  if (rotas.length === 0) return 'Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10';
+  if (rotas.length === 0) return '🗺️ Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10';
   const linhas = rotas.map((r) => {
-    const preco = r.current != null ? brl(r.current) : 'sem consulta ainda';
-    const limite = r.price_limit != null ? ` · limite ${brl(r.price_limit)}` : '';
+    const preco = r.current != null ? `💰 ${brl(r.current)}` : '💰 sem consulta ainda';
+    const limite = r.price_limit != null ? ` · 🎯 limite ${brl(r.price_limit)}` : '';
     const volta = r.return_date ? ` → ${r.destination} ${r.return_date}` : '';
     const janela = r.depart_window_days > 0 ? ` ±${r.depart_window_days}d` : '';
-    const inativa = r.active ? '' : ' (inativa)';
+    const inativa = r.active ? '' : ' · 💤 inativa';
     return (
-      `#${r.id} ${r.origin}→${r.destination}${volta} ${r.depart_date}${janela}` +
-      ` · ${preco} · ${r.checks} consulta(s)${limite}${inativa}`
+      `✈️ <b>#${r.id}</b> ${r.origin}→${r.destination}${volta} ${r.depart_date}${janela}` +
+      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${inativa}`
     );
   });
-  return `<b>Rotas (${rotas.length})</b>\n${linhas.join('\n')}`;
+  return `🗺️ <b>Rotas</b> (${rotas.length})\n\n${linhas.join('\n')}`;
 }
 
 export function formatarResultado(resultados: CheckResult[]): string {
   const linhas = resultados.map((r) => {
     if (r.status === 'ok' && r.bestPrice != null) {
-      const anterior = r.previousBest != null ? ` (antes ${brl(r.previousBest)})` : '';
-      return `rota #${r.routeId}: <b>${brl(r.bestPrice)}</b>${anterior} via ${r.provider}`;
+      const anterior = r.previousBest != null ? ` <i>(antes ${brl(r.previousBest)})</i>` : '';
+      return `✅ rota #${r.routeId}: <b>${brl(r.bestPrice)}</b>${anterior} via ${r.provider}`;
     }
-    if (r.status === 'empty') return `rota #${r.routeId}: nenhuma oferta atendeu aos filtros`;
-    return `rota #${r.routeId}: ERRO — ${escaparHtml(r.error ?? 'falha sem detalhe')}`;
+    if (r.status === 'empty') return `🤷 rota #${r.routeId}: nenhuma oferta atendeu aos filtros`;
+    return `❌ rota #${r.routeId}: ERRO — ${escaparHtml(r.error ?? 'falha sem detalhe')}`;
   });
-  return `<b>Consulta</b>\n${linhas.join('\n')}`;
+  return `🔍 <b>Consulta</b>\n\n${linhas.join('\n')}`;
 }
 
 export function formatarStatus(s: AppStatus): string {
   const telegram = s.telegram
-    ? 'configurado'
-    : 'NAO configurado (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)';
+    ? '✅ configurado'
+    : '⚠️ NAO configurado (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)';
   return [
-    '<b>Status</b>',
-    `Provedores: ${s.providers.join(', ') || 'nenhum'}`,
-    `Fontes: ${s.sources.map((f) => `${f.name}: ${f.state}`).join(' · ') || '-'}`,
-    `Agenda: ${s.scheduleTimes.join(' ')} (${s.timezone})`,
-    `Proxima consulta: ${s.nextRun ?? '-'}`,
-    `Ultima consulta: ${s.lastRun ?? '-'}`,
-    `Alerta a partir de ${s.dropAlertPct}% de queda · cooldown ${s.cooldownHours}h`,
-    `Telegram: ${telegram}`,
+    '📊 <b>Status</b>',
+    '',
+    `🔌 Provedores: ${s.providers.join(', ') || 'nenhum'}`,
+    `📡 Fontes: ${s.sources.map((f) => `${f.name}: ${f.state}`).join(' · ') || '-'}`,
+    `⏰ Agenda: ${s.scheduleTimes.join(' ')} (${s.timezone})`,
+    `⏭️ Proxima consulta: ${s.nextRun ?? '-'}`,
+    `🕐 Ultima consulta: ${s.lastRun ?? '-'}`,
+    `🔔 Alerta a partir de ${s.dropAlertPct}% de queda · cooldown ${s.cooldownHours}h`,
+    `📨 Telegram: ${telegram}`,
   ].join('\n');
 }
 
+const BANDEIRAS_ATIVOS: Record<string, string> = { USD: '🇺🇸', EUR: '🇪🇺', DOLA11: '🇧🇷' };
+
+const EMOJIS_SINAL: Record<string, string> = {
+  compra: '🟢',
+  venda: '🔴',
+  stop: '⛔',
+  segurar: '🟡',
+  aguardar_virada: '⏳',
+  caro: '🔥',
+  neutro: '⚪',
+};
+
 export function formatarCambio(p: Panorama): string {
-  if (p.ativos.length === 0) return 'Nenhum ativo em cambio (veja CAMBIO_ATIVOS).';
+  if (p.ativos.length === 0) return '💵 Nenhum ativo em cambio (veja CAMBIO_ATIVOS).';
   const linhas = p.ativos.map((a) => {
     const preco =
       a.preco == null
         ? 'sem cotacao'
         : `R$ ${a.preco.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-    const sinal = a.sinal ? ` · <b>${a.sinal.tipo}</b> — ${a.sinal.motivo}` : '';
-    return `${a.ativo} (${a.nome}): ${preco}${sinal}`;
+    const sinal = a.sinal
+      ? ` · ${EMOJIS_SINAL[a.sinal.tipo] ?? '🔹'} <b>${a.sinal.tipo}</b> — ${a.sinal.motivo}`
+      : '';
+    return `${BANDEIRAS_ATIVOS[a.ativo] ?? '💱'} ${a.ativo} (${a.nome}): ${preco}${sinal}`;
   });
   const quando = p.atualizadoEm
-    ? ` · atualizado ${p.atualizadoEm.slice(0, 16).replace('T', ' ')}`
+    ? ` · <i>atualizado ${p.atualizadoEm.slice(0, 16).replace('T', ' ')}</i>`
     : '';
-  return `<b>Cambio</b>${quando}\n${linhas.join('\n')}`;
+  return `💵 <b>Cambio</b>${quando}\n\n${linhas.join('\n')}`;
 }
 
 const AJUDA = [
-  '<b>Monitor de Passagens</b>',
+  '✈️ <b>Monitor de Passagens</b>',
+  '<i>Passagens e cambio com alertas automaticos.</i>',
   '',
-  '/rotas — rotas cadastradas e preco atual',
-  '/rota FOR GRU 2026-05-10 — cadastra uma rota',
+  '🗺️ /rotas — rotas cadastradas e preco atual',
+  '➕ /rota FOR GRU 2026-05-10 — cadastra uma rota',
   '   opcoes: <code>VOLTA</code> (AAAA-MM-DD) · <code>flex:N</code> (janela de dias)',
   '   <code>limite:N</code> · <code>adultos:N</code> · <code>conexoes:N</code> · <code>bag</code>',
-  '/remover 3 — apaga a rota 3',
-  '/checar — consulta os provedores agora (todas as rotas)',
-  '/checar 3 — so a rota 3',
-  '/cambio — cotacao e sinais do dolar',
-  '/status — provedores, agenda e configuracao',
+  '🗑️ /remover 3 — apaga a rota 3',
+  '🔍 /checar — consulta os provedores agora (todas as rotas)',
+  '🎯 /checar 3 — so a rota 3',
+  '💵 /cambio — cotacao e sinais do dolar',
+  '📊 /status — provedores, agenda e configuracao',
   '',
-  'Alertas de queda de preco e cambio chegam sozinhos nas rodadas agendadas.',
+  '🔔 Alertas de queda de preco e cambio chegam sozinhos nas rodadas agendadas.',
 ].join('\n');
 
 /* ------------------------------------------------------------------ */
@@ -213,7 +229,7 @@ async function executar(cmd: Comando): Promise<string> {
 
     case 'rota': {
       if (cmd.args.length < 3) {
-        return 'Uso: /rota ORIGENS DESTINO IDA [VOLTA] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]\nEx: /rota FOR GRU 2026-05-10 limite:1500';
+        return 'ℹ️ <b>Uso:</b> /rota ORIGENS DESTINO IDA [VOLTA] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]\nEx: /rota FOR GRU 2026-05-10 limite:1500';
       }
       const corpo = parseArgsRota(cmd.args);
       /* Valida primeiro: os problemas voltam em portugues, prontos para enviar. */
@@ -227,40 +243,40 @@ async function executar(cmd: Comando): Promise<string> {
           r.depart_date === input.depart_date,
       );
       if (duplicada) {
-        return `A rota #${duplicada.id} ${duplicada.origin}→${duplicada.destination} ${duplicada.depart_date} ja esta cadastrada.`;
+        return `⚠️ A rota <b>#${duplicada.id}</b> ${duplicada.origin}→${duplicada.destination} ${duplicada.depart_date} ja esta cadastrada.`;
       }
       await routeService.create(corpo);
-      return 'Rota cadastrada. Ela entra na proxima rodada agendada — ou mande /checar para consultar agora.';
+      return '✅ Rota cadastrada! Ela entra na proxima rodada agendada — ou mande /checar para consultar agora.';
     }
 
     case 'remover':
     case 'del': {
       const id = Number(cmd.args[0]);
-      if (!Number.isInteger(id) || id <= 0) return 'Uso: /remover <id> — os ids estao em /rotas.';
+      if (!Number.isInteger(id) || id <= 0) return 'ℹ️ Uso: /remover <code>id</code> — os ids estao em /rotas.';
       await routeService.remove(id);
-      return `Rota #${id} removida.`;
+      return `🗑️ Rota <b>#${id}</b> removida.`;
     }
 
     case 'checar': {
       if (cmd.args[0] !== undefined) {
         const id = Number(cmd.args[0]);
         const rota = Number.isInteger(id) ? await routeRepository.findById(id) : null;
-        if (!rota) return `Rota #${cmd.args[0]} nao encontrada. Os ids estao em /rotas.`;
+        if (!rota) return `❌ Rota #${cmd.args[0]} nao encontrada. Os ids estao em /rotas.`;
         return formatarResultado([await monitorService.checkRoute(rota)]);
       }
       const resultados = await monitorService.checkAllRoutes();
-      if (resultados.length === 0) return 'Nenhuma rota ativa. Cadastre uma com /rota.';
+      if (resultados.length === 0) return '🗺️ Nenhuma rota ativa. Cadastre uma com /rota.';
       return formatarResultado(resultados);
     }
 
     case 'cambio': {
-      if (!config.cambio.enabled) return 'Cambio desligado (CAMBIO_ENABLED=false).';
+      if (!config.cambio.enabled) return '⚠️ Cambio desligado (CAMBIO_ENABLED=false).';
       await cambioService.sincronizar();
       return formatarCambio(await cambioService.panorama());
     }
 
     default:
-      return `Comando desconhecido: /${cmd.nome}\n\n${AJUDA}`;
+      return `❓ Comando desconhecido: /${cmd.nome}\n\n${AJUDA}`;
   }
 }
 
@@ -288,15 +304,15 @@ async function tratarUpdate(token: string, update: Update): Promise<void> {
   try {
     let resposta = await executar(cmd);
     if (semChat && (cmd.nome === 'start' || cmd.nome === 'ajuda' || cmd.nome === 'help')) {
-      resposta += `\n\nSeu chat id: <code>${chatId}</code>\nGuarde no secret TELEGRAM_CHAT_ID para os alertas cairem aqui.`;
+      resposta += `\n\n🆔 Seu chat id: <code>${chatId}</code>\n🔐 Guarde no secret TELEGRAM_CHAT_ID para os alertas cairem aqui.`;
     }
     await responder(token, chatId, resposta);
   } catch (err) {
     log.error(`comando /${cmd.nome} falhou`, err);
     const texto =
       err instanceof ValidationError
-        ? err.problems.map((p) => `• ${p}`).join('\n')
-        : `Falha: ${escaparHtml((err as Error).message)}`;
+        ? `⚠️ <b>Nao foi possivel criar a rota:</b>\n${err.problems.map((p) => `• ${p}`).join('\n')}`
+        : `❌ Falha: ${escaparHtml((err as Error).message)}`;
     await responder(token, chatId, texto).catch(() => undefined);
   }
 }

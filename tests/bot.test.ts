@@ -94,7 +94,7 @@ test('dividirMensagem respeita o limite cortando em linhas', () => {
 });
 
 test('formatarRotas resume cadastro, preco e limites', () => {
-  assert.equal(formatarRotas([]), 'Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10');
+  assert.equal(formatarRotas([]), '🗺️ Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10');
 
   /* toLocaleString em pt-BR emite espaco inseparavel depois de "R$". */
   const texto = formatarRotas([rota()]).replace(/\u00A0/g, ' ');
@@ -110,6 +110,6 @@ test('formatarRotas resume cadastro, preco e limites', () => {
   ]);
   assert.ok(semPreco.includes('sem consulta ainda'));
   assert.ok(semPreco.includes('→ GRU 2026-05-17'));
-  assert.ok(semPreco.includes('(inativa)'));
+  assert.ok(semPreco.includes('💤 inativa'));
   assert.ok(!semPreco.includes('±'));
 });

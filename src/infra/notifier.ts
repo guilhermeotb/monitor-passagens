@@ -73,7 +73,7 @@ async function telegram(alert: Pick<Alert, 'title' | 'message' | 'link'>): Promi
 
   const corpo = `<b>${escaparHtml(alert.title)}</b>\n${escaparHtml(alert.message)}`;
   const text = alert.link
-    ? `${corpo}\n\n<a href="${escaparHtml(alert.link)}">Ver oferta</a>`
+    ? `${corpo}\n\n<a href="${escaparHtml(alert.link)}">🔗 Ver oferta</a>`
     : corpo;
 
   try {

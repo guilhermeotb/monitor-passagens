@@ -35,14 +35,14 @@ function motives({ route, best, previousBest, allTimeLow }: AlertContext): Motiv
   if (allTimeLow !== null && best.price < allTimeLow) {
     found.push({
       reason: 'menor_preco_historico',
-      line: `Menor preço já registrado (anterior: ${brl(allTimeLow)})`,
+      line: `🏆 Menor preço já registrado (anterior: ${brl(allTimeLow)})`,
     });
   }
 
   if (route.price_limit !== null && best.price <= route.price_limit) {
     found.push({
       reason: 'abaixo_do_limite',
-      line: `Abaixo do seu limite de ${brl(route.price_limit)}`,
+      line: `🎯 Abaixo do seu limite de ${brl(route.price_limit)}`,
     });
   }
 
@@ -51,9 +51,9 @@ function motives({ route, best, previousBest, allTimeLow }: AlertContext): Motiv
     if (dropPct >= config.alerts.dropPct) {
       found.push({
         reason: 'queda',
-        line:
-          `Caiu ${dropPct.toFixed(1)}% desde a última consulta ` +
-          `(${brl(previousBest)} -> ${brl(best.price)}, economia de ${brl(previousBest - best.price)})`,
+      line:
+        `📉 Caiu ${dropPct.toFixed(1)}% desde a última consulta ` +
+        `(${brl(previousBest)} -> ${brl(best.price)}, economia de ${brl(previousBest - best.price)})`,
       });
     }
   }
@@ -116,7 +116,7 @@ export class AlertService {
       reason: found.map((m) => m.reason).join(','),
       price: best.price,
       link: best.link,
-      title: `${route.origin} → ${route.destination} por ${brl(best.price)}${quando}`,
+      title: `✈️ ${route.origin} → ${route.destination} por ${brl(best.price)}${quando}`,
       message: found.map((m) => m.line).join('\n'),
     });
   }

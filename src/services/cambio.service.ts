@@ -430,9 +430,11 @@ export class CambioService {
     const cooldownMs = config.cambio.alertaCooldownHoras * 3_600_000;
     if (ultimo && ultimo.sinal === s.tipo && Date.now() - ultimo.enviado_em.getTime() < cooldownMs) return;
 
-    const acao = { compra: 'momento de compra', venda: 'momento de venda', stop: 'stop atingido' }[
-      s.tipo as 'compra' | 'venda' | 'stop'
-    ];
+    const acao = {
+      compra: '🟢 momento de compra',
+      venda: '🔴 momento de venda',
+      stop: '⛔ stop atingido',
+    }[s.tipo as 'compra' | 'venda' | 'stop'];
     const preco = painel.preco.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
     await deliver({
