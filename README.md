@@ -141,6 +141,8 @@ Google Flights juntas e fica com o melhor preço entre elas.
 | **Travelpayouts** | sim | [travelpayouts.com](https://www.travelpayouts.com) → API tokens. Preços de cache de buscas recentes. |
 | **Amadeus** | sim | [developers.amadeus.com](https://developers.amadeus.com) → Self-Service. Preços de GDS, quota mensal limitada. |
 
+Contratos completos (`SearchQuery`/`Offer`), matriz de campos por fonte, o pipeline de busca e o mapa de capacidades do bot: [APIS.md](APIS.md).
+
 ### Fontes que não dão
 
 Testadas e descartadas, para não perder tempo tentando de novo:
