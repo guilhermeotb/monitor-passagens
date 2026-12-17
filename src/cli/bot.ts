@@ -111,6 +111,50 @@ function horaBanco(valor: string | null | undefined): string | null {
     : data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Dias entre duas datas AAAA-MM-DD (aceita prefixo ISO); null se faltar alguma. */
+function diasEntre(partida: string, chegada: string): number | null {
+  const a = /^\d{4}-\d{2}-\d{2}/.exec(partida)?.[0];
+  const b = /^\d{4}-\d{2}-\d{2}/.exec(chegada)?.[0];
+  return a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) : null;
+}
+
+/** "(+1)" quando a chegada cruza para o dia seguinte; vazio no mesmo dia. */
+function sufixoChegada(dias: number | null): string {
+  return dias !== null && dias > 0 ? `(+${dias})` : '';
+}
+
+/** Data AAAA-MM-DD do instante no fuso local — a mesma semantica do horario exibido. */
+function dataLocal(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * Chegada com dia seguinte quando cruza a meia-noite: "17:50(+1)". Sem partida
+ * ou sem chegada o sufixo some — so marca o que a fonte de fato informou.
+ */
+function chegadaFonte(
+  partida: string | null | undefined,
+  chegada: string | null | undefined,
+): string | null {
+  const hora = horaLocal(chegada);
+  if (!hora) return null;
+  return hora + sufixoChegada(diasEntre(partida ?? '', chegada ?? ''));
+}
+
+/** Igual a chegadaFonte, mas partindo dos instantes UTC gravados no banco. */
+function chegadaBanco(
+  partida: string | null | undefined,
+  chegada: string | null | undefined,
+): string | null {
+  const hora = horaBanco(chegada);
+  if (!hora) return null;
+  return hora + sufixoChegada(diasEntre(dataLocal(partida) ?? '', dataLocal(chegada) ?? ''));
+}
+
 /**
  * Linha de detalhes do voo — horarios, cia, direto/conexao e link de consulta.
  * null quando nao ha nada para mostrar: a linha some e a mensagem nao polui.
@@ -164,7 +208,7 @@ export function formatarRotas(rotas: RouteSummary[]): string {
     const voo = r.bestOffer
       ? linhaVoo({
           hora: horaBanco(r.bestOffer.depart_at),
-          chegada: horaBanco(r.bestOffer.arrival_at),
+          chegada: chegadaBanco(r.bestOffer.depart_at, r.bestOffer.arrival_at),
           cia: r.bestOffer.airline,
           via: r.bestOffer.via,
           paradas: r.bestOffer.stops_out,
@@ -188,7 +232,7 @@ export function formatarResultado(resultados: CheckResult[]): string {
       const data = r.bestDate ? ` · ${r.bestDate.slice(8, 10)}/${r.bestDate.slice(5, 7)}` : '';
       const voo = linhaVoo({
         hora: horaLocal(r.bestDepartAt),
-        chegada: horaLocal(r.bestArrivalAt),
+        chegada: chegadaFonte(r.bestDepartAt, r.bestArrivalAt),
         cia: r.bestAirline,
         via: r.bestVia,
         paradas: r.bestStops,

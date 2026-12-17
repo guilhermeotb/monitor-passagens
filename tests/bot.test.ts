@@ -177,6 +177,30 @@ test('formatarRotas mostra horarios, cia e conexao da melhor oferta', () => {
   assert.ok(/🕐 \d{2}:\d{2}/.test(texto));
 });
 
+test('formatarRotas marca (+1) na chegada quando o dia vira no fuso local', () => {
+  const texto = formatarRotas([
+    rota({
+      bestOffer: {
+        price: 380,
+        currency: 'BRL',
+        airline: 'Gol',
+        cabin: 'ECONOMY',
+        checked_bags: null,
+        stops_out: 1,
+        stops_ret: null,
+        /* 24h exatas: a diferenca de dia local e +1 em qualquer fuso. */
+        depart_at: '2027-01-02T02:00:00.000Z',
+        return_at: null,
+        arrival_at: '2027-01-03T02:00:00.000Z',
+        via: null,
+        link: null,
+        source: 'kiwi',
+      },
+    }),
+  ]);
+  assert.ok(texto.includes('(+1)'));
+});
+
 test('formatarResultado mostra onde, data, preco e detalhes do voo', () => {
   const texto = formatarResultado([
     {
@@ -204,6 +228,29 @@ test('formatarResultado mostra onde, data, preco e detalhes do voo', () => {
   assert.ok(texto.includes('Gol Transportes Aereos'));
   assert.ok(texto.includes('direto'));
   assert.ok(texto.includes('Ver oferta'));
+});
+
+test('formatarResultado marca dia seguinte na chegada com (+N)', () => {
+  const texto = formatarResultado([
+    {
+      routeId: 6,
+      status: 'ok',
+      bestPrice: 900,
+      provider: 'kiwi',
+      bestDepartAt: '2027-01-01T23:30:00',
+      bestArrivalAt: '2027-01-02T18:45:00',
+    },
+    {
+      routeId: 7,
+      status: 'ok',
+      bestPrice: 950,
+      provider: 'kiwi',
+      bestDepartAt: '2027-01-01T22:00:00',
+      bestArrivalAt: '2027-01-03T06:00:00',
+    },
+  ]);
+  assert.ok(texto.includes('23:30 → 18:45(+1)'));
+  assert.ok(texto.includes('06:00(+2)'));
 });
 
 test('formatarResultado marca conexao quando ha escala', () => {
