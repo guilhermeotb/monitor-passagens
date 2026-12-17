@@ -170,9 +170,10 @@ const AJUDA = [
   '<i>Passagens e cambio com alertas automaticos.</i>',
   '',
   '🗺️ /rotas — rotas cadastradas e preco atual',
-  '➕ /rota FOR GRU 2026-05-10 — cadastra uma rota',
-  '   opcoes: <code>VOLTA</code> (AAAA-MM-DD) · <code>flex:N</code> (janela de dias)',
-  '   <code>limite:N</code> · <code>adultos:N</code> · <code>conexoes:N</code> · <code>bag</code>',
+  '➕ /rota — cadastra uma rota para monitorar',
+  '   <code>/rota FOR GRU 2026-05-10 limite:1500</code>',
+  '   <i>opcoes: volta · flex:N · limite:N · adultos:N · conexoes:N · bag</i>',
+  '   <i>guia completo: mande /rota sem argumentos</i>',
   '🗑️ /remover 3 — apaga a rota 3',
   '🔍 /checar — consulta os provedores agora (todas as rotas)',
   '🎯 /checar 3 — so a rota 3',
@@ -180,6 +181,30 @@ const AJUDA = [
   '📊 /status — provedores, agenda e configuracao',
   '',
   '🔔 Alertas de queda de preco e cambio chegam sozinhos nas rodadas agendadas.',
+].join('\n');
+
+/** Responde /rota sem argumentos: o exemplo vem anotado, parte por parte. */
+const GUIA_ROTA = [
+  'ℹ️ <b>Como cadastrar uma rota</b>',
+  '',
+  '<b>Formato:</b> /rota ORIGEM DESTINO DATA_IDA [opcoes]',
+  '',
+  '<b>Exemplo:</b>',
+  '<code>/rota FOR GRU 2026-05-10 2026-05-17 flex:3 limite:1500 adultos:2 conexoes:1 bag</code>',
+  '',
+  '<b>O que e cada parte:</b>',
+  '🛫 FOR = origem — codigo IATA de 3 letras (FOR, GRU, REC, SSA, LIS...)',
+  '🛬 GRU = destino',
+  '📅 2026-05-10 = data da ida, AAAA-MM-DD (obrigatoria)',
+  '📅 2026-05-17 = data da volta — busca ida e volta (opcional)',
+  '🗓️ flex:3 = procura tambem 3 dias antes e depois da ida, de 0 a 7 (opcional)',
+  '💰 limite:1500 = aviso quando o preco ficar abaixo de R$ 1.500 (opcional)',
+  '👤 adultos:2 = numero de passageiros, de 1 a 9 (opcional)',
+  '🔁 conexoes:1 = no maximo 1 escala; 0 e voo direto, de 0 a 3 (opcional)',
+  '🧳 bag = so oferece tarifa com bagagem despachada (opcional)',
+  '',
+  'So origem, destino e ida sao obrigatorios — o resto pode faltar.',
+  'A rota entra na proxima rodada agendada — ou mande /checar para consultar agora.',
 ].join('\n');
 
 /* ------------------------------------------------------------------ */
@@ -229,7 +254,7 @@ async function executar(cmd: Comando): Promise<string> {
 
     case 'rota': {
       if (cmd.args.length < 3) {
-        return 'ℹ️ <b>Uso:</b> /rota ORIGENS DESTINO IDA [VOLTA] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]\nEx: /rota FOR GRU 2026-05-10 limite:1500';
+        return GUIA_ROTA;
       }
       const corpo = parseArgsRota(cmd.args);
       /* Valida primeiro: os problemas voltam em portugues, prontos para enviar. */
