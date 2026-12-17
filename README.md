@@ -1,6 +1,6 @@
 # Monitor de Passagens
 
-> Monitor local e automático de preços de passagens aéreas, com módulo de câmbio (DOLA11, USD, EUR) e radar de cripto — tudo num painel web e com alertas no Telegram.
+> Monitor local e automático de preços de passagens aéreas, com módulo de câmbio (DOLA11, USD, EUR) — tudo num painel web e com alertas no Telegram.
 
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
@@ -34,12 +34,6 @@
 - Calcula indicadores e um sinal de compra/venda/stop considerando IOF, spread e IR de cada ativo,
   registra suas operações numa carteira e faz **backtest da estratégia contra o CDI**.
 
-**Cripto**
-
-- Radar de quedas das moedas configuradas, com candles diários em BRL do **Mercado Bitcoin**.
-- Estratégia em grade (compra em partes na queda, venda de cada parte no alvo, stop opcional),
-  carteira de lotes e estudo histórico de quedas/recuperações com **backtest contra o CDI**.
-
 **Alertas e operação**
 
 - Notificação do Windows e **Telegram** (`npm run telegram` descobre o chat id e envia um teste).
@@ -50,17 +44,17 @@
 
 Um único processo Node serve a API e o painel. O backend é em camadas — **controller** traduz
 HTTP, **service** decide, **repository** fala com o banco — e as regras de negócio puras (rotas,
-janelas de datas, câmbio, cripto) ficam em `src/domain/`, cobertas por testes.
+janelas de datas e câmbio) ficam em `src/domain/`, cobertas por testes.
 
 ```
 src/
   http/          Fastify: rotas da API e controllers
-  services/      monitor, alertas, agendador, câmbio, cripto, status
-  domain/        regras puras e testadas (route-input, date-window, cambio, cripto)
+  services/      monitor, alertas, agendador, câmbio, status
+  domain/        regras puras e testadas (route-input, date-window, cambio)
   repositories/  acesso a dados via TypeORM
   db/            DataSource e entities (MySQL 8)
   providers/     adaptadores: kiwi, maxmilhas, google, travelpayouts, amadeus,
-                 bcb, awesome, yahoo, mercadobitcoin
+                 bcb, awesome, yahoo
   infra/         notificações (Windows + Telegram) e backup
   cli/           comandos de terminal (check-now, comparar, backup, backtest…)
 web/             painel React + Vite + Tailwind; o build vai para public/
@@ -102,7 +96,6 @@ Outros comandos úteis:
 | `npm run comparar FOR SSA 2026-12-10` | compara as fontes num trecho, sem cadastrar rota |
 | `npm run telegram` | descobre o chat id do bot e manda uma mensagem de teste |
 | `npm run backtest-cambio -- USD 500` | backtest da estratégia de câmbio contra o CDI |
-| `npm run estudo-cripto -- BTC ETH` | estudo de quedas e da grade de cripto contra o CDI |
 | `npm run backup` / `npm run compactar` | cópia do banco agora / poda de ofertas antigas |
 | `npm run install-startup` | inicia o monitor junto com o Windows |
 
@@ -226,7 +219,6 @@ Seis seções, escolhidas na barra lateral:
 | **Rotas** | cadastrar, editar, pausar, consultar na hora e ver as ofertas de cada trecho |
 | **Alertas** | histórico do que o monitor achou digno de avisar, com o motivo de cada disparo |
 | **Câmbio** | cotação de DOLA11, USD e EUR, sinal de compra/venda, carteira de operações e backtest contra o CDI |
-| **Cripto** | radar de quedas das moedas no Mercado Bitcoin, carteira em partes e estudo histórico contra o CDI |
 | **Ajustes** | como o monitor está configurado (fontes, horários, regras de alerta, canais) |
 
 A navegação é por hash (`#/rotas`), então recarregar a página cai na mesma tela e
@@ -343,7 +335,7 @@ da última hora — nada de responder mensagem velha de 24h atrás.
 
 ### Comandos
 
-`/ajuda` · `/rotas` · `/rota FOR GRU 2026-05-10 [volta] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]` · `/remover <id>` · `/checar [id]` · `/cambio` · `/cripto` · `/status`
+`/ajuda` · `/rotas` · `/rota FOR GRU 2026-05-10 [volta] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]` · `/remover <id>` · `/checar [id]` · `/cambio` · `/status`
 
 ### SQLite no Actions, MySQL no Windows
 
@@ -457,14 +449,13 @@ src/
   logger.ts             log em data/app.log com níveis INFO/WARN/ERROR
   db/
     data-source.ts      DataSource do TypeORM (conexão, entities, synchronize)
-    entities/           Route, Check, Offer, Notification, Run, Cambio*, CriptoOperacao — o esquema
+    entities/           Route, Check, Offer, Notification, Run, Cambio* — o esquema
     transformers.ts     DECIMAL → número e DATE → "YYYY-MM-DD"
   domain/
     route-input.ts      validação e normalização de rota (pura, testada)
     date-window.ts      janela de datas: expansão, corte do passado e teto (pura, testada)
     errors.ts           erros que sabem virar resposta HTTP
     cambio.ts           regras de câmbio: indicadores, sinal, custos e backtest (pura, testada)
-    cripto.ts           regras do radar de cripto e backtest da grade (pura, testada)
   repositories/         route · check · offer · notification · run
   services/
     route.service.ts    CRUD de rota, resumo com histórico e estatísticas
@@ -473,14 +464,13 @@ src/
     scheduler.service.ts node-cron + recuperação de horários perdidos
     status.service.ts   estado do sistema para o painel
     cambio.service.ts   cotações, sinal, carteira, alertas e backtest de câmbio
-    cripto.service.ts   radar de quedas, grade em partes, carteira e estudo de cripto
   infra/
     notifier.ts         notificação do Windows + Telegram
     backup.ts           mysqldump diário, com rotação e conferência do arquivo
   http/
     server.ts           Fastify, parser de corpo vazio, tratamento de erro
     routes.ts           mapa da API
-    controllers/        route · status · notification · cambio · cripto
+    controllers/        route · status · notification · cambio
   providers/
     types.ts            interface PriceProvider, fetch com timeout, backoff e Retry-After
     health.ts           estado de cada fonte e suspensão de quem está falhando
@@ -493,7 +483,6 @@ src/
     bcb.ts              Banco Central: PTAX (fechamento) e CDI (SGS série 12)
     awesome.ts          AwesomeAPI: cotação comercial ao vivo de USD/EUR
     yahoo.ts            Yahoo Finance: cotação do DOLA11 na B3
-    mercadobitcoin.ts   Mercado Bitcoin: candles diários em BRL
   index.ts              inicialização
   cli/check-now.ts      consulta avulsa pelo terminal
   cli/comparar.ts       compara as fontes lado a lado num trecho
@@ -502,11 +491,10 @@ src/
   cli/compactar.ts      poda as ofertas antigas e encolhe a tabela
   cli/telegram.ts       descobre o chat id e testa a entrega do aviso
   cli/backtest-cambio.ts estratégia de câmbio no histórico, contra o CDI
-  cli/estudo-cripto.ts  quedas e recuperações de cada cripto e a grade contra o CDI
 web/                    painel em React + TypeScript + Tailwind (Vite)
   src/App.tsx           roteamento entre as páginas
   src/components/       AppShell, FlightBoard, RouteCard, RouteForm, AirportPicker…
-  src/pages/            Dashboard, Routes, Alerts, Cambio, Cripto, Settings
+  src/pages/            Dashboard, Routes, Alerts, Cambio, Settings
   src/lib/              cliente da API, store, roteador, formatação pt-BR e o
                         catálogo de aeroportos (airports.ts)
   src/index.css         tokens de cor e tipografia (@theme do Tailwind)
@@ -532,14 +520,9 @@ data/                   log, backups e o SQLite antigo (fora do git)
 | `GET` | `/api/cambio` | panorama de câmbio: cotação, indicadores e sinal de cada ativo |
 | `POST` | `/api/cambio/atualizar` | sincroniza as cotações agora |
 | `GET` | `/api/cambio/carteira` | operações de câmbio registradas e resultado |
-| `GET` | `/api/cambio/alertas` | alertas de câmbio e cripto enviados |
+| `GET` | `/api/cambio/alertas` | alertas de câmbio enviados |
 | `POST`/`DELETE` | `/api/cambio/operacoes[/:id]` | registra ou remove uma operação de câmbio |
 | `GET` | `/api/cambio/backtest` | backtest da estratégia de um ativo contra o CDI |
-| `GET` | `/api/cripto` | radar de cripto: queda do topo, tendência e ação do dia por moeda |
-| `POST` | `/api/cripto/atualizar` | sincroniza os candles agora |
-| `GET` | `/api/cripto/carteira` | lotes de cripto registrados e resultado |
-| `POST`/`DELETE` | `/api/cripto/operacoes[/:id]` | registra ou remove uma operação de cripto |
-| `GET` | `/api/cripto/estudo` | estudo de quedas e backtest da grade para uma moeda |
 
 O painel acompanha o fim de uma rodada pelo campo `running` do `/api/status`, em
 vez de cronometrar no escuro quanto ela demoraria.

@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { type AtivoQuery, cambioController, type IdOperacao } from './controllers/cambio.controller';
-import { criptoController, type IdOperacaoCripto, type MoedaQuery } from './controllers/cripto.controller';
 import { notificationController } from './controllers/notification.controller';
 import { type IdRoute, routeController } from './controllers/route.controller';
 import { statusController } from './controllers/status.controller';
@@ -26,11 +25,4 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/api/cambio/operacoes', cambioController.registrar);
   app.delete<IdOperacao>('/api/cambio/operacoes/:id', cambioController.remover);
   app.get<AtivoQuery>('/api/cambio/backtest', cambioController.backtest);
-
-  app.get('/api/cripto', criptoController.radar);
-  app.post('/api/cripto/atualizar', criptoController.atualizar);
-  app.get('/api/cripto/carteira', criptoController.carteira);
-  app.post('/api/cripto/operacoes', criptoController.registrar);
-  app.delete<IdOperacaoCripto>('/api/cripto/operacoes/:id', criptoController.remover);
-  app.get<MoedaQuery>('/api/cripto/estudo', criptoController.estudo);
 }

@@ -5,7 +5,6 @@ import { log } from '../logger';
 import { offerRepository } from '../repositories/offer.repository';
 import { runRepository } from '../repositories/run.repository';
 import { cambioService } from './cambio.service';
-import { criptoService } from './cripto.service';
 import { monitorService } from './monitor.service';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -56,7 +55,6 @@ export class SchedulerService {
       /* Cambio vai na mesma rodada, depois das passagens: falha numa API de
          cotacao nao pode atrasar nem derrubar a consulta de precos. */
       await cambioService.rodada().catch((err) => log.error('falha na rodada de cambio', err));
-      await criptoService.rodada().catch((err) => log.error('falha na rodada de cripto', err));
       this.lastRunAt = new Date().toISOString();
     } catch (err) {
       log.error('erro inesperado durante a consulta', err);

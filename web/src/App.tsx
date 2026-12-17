@@ -4,7 +4,6 @@ import { useHashRoute } from './lib/router';
 import { MonitorProvider } from './lib/store';
 import Alerts from './pages/Alerts';
 import Cambio from './pages/Cambio';
-import Cripto from './pages/Cripto';
 import Dashboard from './pages/Dashboard';
 import Routes from './pages/Routes';
 import Settings from './pages/Settings';
@@ -15,7 +14,6 @@ const PAGES: Record<string, () => React.ReactElement> = {
   '/rotas': Routes,
   '/alertas': Alerts,
   '/cambio': Cambio,
-  '/cripto': Cripto,
   '/ajustes': Settings,
 };
 

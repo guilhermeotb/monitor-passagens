@@ -5,7 +5,6 @@ import { log } from '../logger';
 import { CambioAlerta } from './entities/cambio-alerta.entity';
 import { CambioCotacao } from './entities/cambio-cotacao.entity';
 import { CambioOperacao } from './entities/cambio-operacao.entity';
-import { CriptoOperacao } from './entities/cripto-operacao.entity';
 import { Check } from './entities/check.entity';
 import { Notification } from './entities/notification.entity';
 import { Offer } from './entities/offer.entity';
@@ -14,7 +13,7 @@ import { Run } from './entities/run.entity';
 
 const entidades = [
   Route, Check, Offer, Notification, Run,
-  CambioCotacao, CambioOperacao, CambioAlerta, CriptoOperacao,
+  CambioCotacao, CambioOperacao, CambioAlerta,
 ];
 
 /**

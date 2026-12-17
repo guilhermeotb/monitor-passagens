@@ -4,7 +4,6 @@ import { startServer } from './http/server';
 import { log } from './logger';
 import { activeProviders } from './providers';
 import { cambioService } from './services/cambio.service';
-import { criptoService } from './services/cripto.service';
 import { schedulerService } from './services/scheduler.service';
 
 async function main() {
@@ -29,9 +28,6 @@ async function main() {
      esperando por isso. */
   if (config.cambio.enabled) {
     void cambioService.sincronizar().catch((err) => log.error('falha ao sincronizar o cambio', err));
-  }
-  if (config.cripto.enabled) {
-    void criptoService.sincronizar().catch((err) => log.error('falha ao sincronizar a cripto', err));
   }
 
   log.info(`pronto. Abra http://localhost:${config.port} para gerenciar as rotas.`);

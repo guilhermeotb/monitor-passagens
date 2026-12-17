@@ -3,12 +3,12 @@
  *
  * Cada execucao do workflow faz um ciclo curto e encerra:
  *   1. le os comandos pendentes (getUpdates, com o offset guardado em data/);
- *   2. se a agenda chegou, roda a rodada de consultas (rotas + cambio +
- *      cripto) — os alertas saem sozinhos pelo notifier;
+ *   2. se a agenda chegou, roda a rodada de consultas (rotas + cambio) — os
+ *      alertas saem sozinhos pelo notifier;
  *   3. grava o offset e sai. O estado vive em data/passagens.db; no Actions o
  *      cache da pasta data/ leva tudo de uma execucao para a outra.
  *
- * Comandos: /ajuda /status /rotas /rota /remover /checar /cambio /cripto
+ * Comandos: /ajuda /status /rotas /rota /remover /checar /cambio
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -21,7 +21,6 @@ import { type Update, chamar } from '../infra/telegram';
 import { log } from '../logger';
 import { routeRepository } from '../repositories/route.repository';
 import { cambioService, type Panorama } from '../services/cambio.service';
-import { criptoService, type Radar } from '../services/cripto.service';
 import { type CheckResult, brl, monitorService } from '../services/monitor.service';
 import { type RouteSummary, routeService } from '../services/route.service';
 import { schedulerService } from '../services/scheduler.service';
@@ -151,26 +150,6 @@ export function formatarCambio(p: Panorama): string {
   return `<b>Cambio</b>${quando}\n${linhas.join('\n')}`;
 }
 
-/** Os sinais que valem uma chamada no chat; os demais sao so informativo. */
-const SINAIS_DESTAQUE: Record<string, true> = {
-  queda_boa: true,
-  comprar_mais: true,
-  vender: true,
-  stop: true,
-};
-
-export function formatarCripto(r: Radar): string {
-  const linhas = r.moedas.map((m) => {
-    const preco =
-      m.preco == null ? '—' : `R$ ${m.preco.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`;
-    const d7 =
-      m.variacao.d7 == null ? '' : ` · 7d ${m.variacao.d7 >= 0 ? '+' : ''}${m.variacao.d7.toFixed(1)}%`;
-    const sinal = SINAIS_DESTAQUE[m.sinal] ? ` · <b>${m.sinal}</b> — ${m.motivo}` : '';
-    return `${m.moeda}: ${preco}${d7}${sinal}`;
-  });
-  return `<b>Radar cripto</b>\n${linhas.join('\n')}`;
-}
-
 const AJUDA = [
   '<b>Monitor de Passagens</b>',
   '',
@@ -182,10 +161,9 @@ const AJUDA = [
   '/checar — consulta os provedores agora (todas as rotas)',
   '/checar 3 — so a rota 3',
   '/cambio — cotacao e sinais do dolar',
-  '/cripto — radar das criptomoedas',
   '/status — provedores, agenda e configuracao',
   '',
-  'Alertas de queda de preco, cambio e cripto chegam sozinhos nas rodadas agendadas.',
+  'Alertas de queda de preco e cambio chegam sozinhos nas rodadas agendadas.',
 ].join('\n');
 
 /* ------------------------------------------------------------------ */
@@ -279,12 +257,6 @@ async function executar(cmd: Comando): Promise<string> {
       if (!config.cambio.enabled) return 'Cambio desligado (CAMBIO_ENABLED=false).';
       await cambioService.sincronizar();
       return formatarCambio(await cambioService.panorama());
-    }
-
-    case 'cripto': {
-      if (!config.cripto.enabled) return 'Radar de cripto desligado (CRIPTO_ENABLED=false).';
-      await criptoService.sincronizar();
-      return formatarCripto(await criptoService.radar());
     }
 
     default:

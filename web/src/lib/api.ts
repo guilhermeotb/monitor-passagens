@@ -3,10 +3,6 @@ import type {
   Ativo,
   BacktestCambio,
   CarteiraCambio,
-  CarteiraCripto,
-  EstudoCripto,
-  OperacaoCripto,
-  RadarCripto,
   CheckResult,
   Offer,
   OperacaoCambio,
@@ -58,19 +54,6 @@ export interface OperacaoPayload {
   notas: string | null;
 }
 
-/** Compra pede valor; venda fecha uma parte (a indicada ou a de menor preço). */
-export interface OperacaoCriptoPayload {
-  moeda: string;
-  tipo: 'compra' | 'venda';
-  dia: string;
-  valor_brl: number | null;
-  quantidade: number | null;
-  preco_pago: number | null;
-  lote_id: number | null;
-  plataforma: string | null;
-  notas: string | null;
-}
-
 const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
@@ -101,12 +84,4 @@ export const api = {
     request<{ ok: true }>(`/cambio/operacoes/${id}`, { method: 'DELETE' }),
   backtest: (ativo: Ativo, capital = 100) =>
     request<BacktestCambio>(`/cambio/backtest?ativo=${ativo}&capital=${capital}`),
-
-  cripto: () => request<RadarCripto>('/cripto'),
-  criptoAtualizar: () => request<RadarCripto>('/cripto/atualizar', { method: 'POST' }),
-  criptoCarteira: () => request<CarteiraCripto>('/cripto/carteira'),
-  criptoRegistrar: (op: OperacaoCriptoPayload) =>
-    request<OperacaoCripto>('/cripto/operacoes', { method: 'POST', body: json(op) }),
-  criptoRemover: (id: number) => request<{ ok: true }>(`/cripto/operacoes/${id}`, { method: 'DELETE' }),
-  criptoEstudo: (moeda: string) => request<EstudoCripto>(`/cripto/estudo?moeda=${moeda}`),
 };

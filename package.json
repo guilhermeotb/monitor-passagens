@@ -10,7 +10,7 @@
     "web:build": "vite build --config web/vite.config.mts",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "tsx --test tests/route-input.test.ts tests/date-window.test.ts tests/format.test.ts tests/airports.test.ts tests/providers.test.ts tests/notifier.test.ts tests/cambio.test.ts tests/cripto.test.ts tests/bot.test.ts",
+    "test": "tsx --test tests/route-input.test.ts tests/date-window.test.ts tests/format.test.ts tests/airports.test.ts tests/providers.test.ts tests/notifier.test.ts tests/cambio.test.ts tests/bot.test.ts",
     "lint": "eslint src web/src tests",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.json && tsc -p web/tsconfig.json --noEmit && vite build --config web/vite.config.mts",
@@ -22,7 +22,6 @@
     "bot": "tsx src/cli/bot.ts",
     "comparar": "tsx src/cli/comparar.ts",
     "backtest-cambio": "tsx src/cli/backtest-cambio.ts",
-    "estudo-cripto": "tsx src/cli/estudo-cripto.ts",
     "install-startup": "powershell -ExecutionPolicy Bypass -File scripts/install-startup.ps1",
     "uninstall-startup": "powershell -ExecutionPolicy Bypass -File scripts/uninstall-startup.ps1"
   },

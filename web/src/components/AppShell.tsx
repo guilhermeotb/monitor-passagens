@@ -83,18 +83,6 @@ export const NAV: NavItem[] = [
     ),
   },
   {
-    path: '/cripto',
-    label: 'Cripto',
-    title: 'Cripto',
-    subtitle: 'Radar de quedas: quando uma cripto cai forte e costuma voltar',
-    icon: (p) => (
-      <Icon {...p}>
-        <path d="M4 17l5-5 4 3 7-8" />
-        <path d="M15 7h5v5" />
-      </Icon>
-    ),
-  },
-  {
     path: '/ajustes',
     label: 'Ajustes',
     title: 'Ajustes',

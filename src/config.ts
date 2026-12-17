@@ -183,45 +183,6 @@ export const config = {
     /** Um sinal igual ao ultimo avisado so repete depois deste intervalo. */
     alertaCooldownHoras: num('CAMBIO_ALERTA_COOLDOWN_HORAS', 24),
   },
-  /**
-   * Radar de cripto. Custos padrao sao os do BTG: ate 1% por ordem, em cada
-   * perna, mais um spread embutido na cotacao que nao da para medir de fora —
-   * por isso o padrao e conservador. Ate R$ 35 mil de venda por mes o ganho e
-   * isento de IR.
-   */
-  cripto: {
-    enabled: (process.env.CRIPTO_ENABLED || 'true').toLowerCase() !== 'false',
-    moedas: (process.env.CRIPTO_MOEDAS || 'BTC,ETH,SOL,XRP,ADA,LINK,DOT,AVAX,LTC,UNI,AAVE')
-      .split(',')
-      .map((m) => m.trim().toUpperCase())
-      .filter((m) => /^[A-Z0-9]{2,10}$/.test(m)),
-    /** Desde quando baixar o historico na primeira vez. */
-    historicoDesde: process.env.CRIPTO_HISTORICO_DESDE || '2018-01-01',
-    custos: {
-      iofCompraPct: 0,
-      iofVendaPct: 0,
-      /* Taxa e spread entram juntos: os dois encarecem cada perna do mesmo jeito. */
-      spreadPct: num('CRIPTO_TAXA_PCT', 1) + num('CRIPTO_SPREAD_PCT', 0.5),
-      irGanhoPct: num('CRIPTO_IR_PCT', 0),
-    },
-    /* Padrao escolhido no teste fora da amostra (npm run estudo-cripto): o que
-       se sustentou depois de 2024-07 foi queda grande, alvo curto e 4 partes. */
-    grade: {
-      janelaQueda: Math.max(2, num('CRIPTO_JANELA_QUEDA', 7)),
-      quedaPct: num('CRIPTO_QUEDA_PCT', 20),
-      alvoPct: num('CRIPTO_ALVO_PCT', 3),
-      stopPct: num('CRIPTO_STOP_PCT', 25),
-      partes: Math.max(1, Math.trunc(num('CRIPTO_PARTES', 4))),
-      espacamentoPct: num('CRIPTO_ESPACAMENTO_PCT', 20),
-      tendenciaDias: Math.max(20, num('CRIPTO_TENDENCIA_DIAS', 100)),
-      filtroTendencia: (process.env.CRIPTO_FILTRO_TENDENCIA || 'false').toLowerCase() === 'true',
-    },
-    /** Dias que a recuperacao tem para acontecer na estatistica do radar. */
-    horizonteDias: Math.max(3, num('CRIPTO_HORIZONTE_DIAS', 14)),
-    /** Taxa historica de recuperacao abaixo da qual a queda nao vira aviso. */
-    taxaMinima: num('CRIPTO_TAXA_MINIMA', 0.6),
-    alertaCooldownHoras: num('CRIPTO_ALERTA_COOLDOWN_HORAS', 24),
-  },
   port: num('PORT', 3777),
 };
 
