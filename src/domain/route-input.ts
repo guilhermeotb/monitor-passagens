@@ -99,6 +99,16 @@ function parseReportTime(value: unknown, problems: string[]): string | null {
   return hora;
 }
 
+/**
+ * Data existe de verdade no calendario? O regex so confere o formato —
+ * 2027-30-01 passaria nele. O round-trip UTC so fecha quando a data existe:
+ * 2027-02-30 viraria 2027-03-02 (ou Invalid Date) e nao casa com a entrada.
+ */
+function dataExiste(value: string): boolean {
+  const d = new Date(value);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
 /** Aplica as regras que valem para o par de campos, ja normalizados. */
 function checkConsistency(fields: Partial<RouteFields>, problems: string[]): void {
   const { origin, destination, depart_date: depart, return_date: back } = fields;
@@ -114,9 +124,13 @@ function checkConsistency(fields: Partial<RouteFields>, problems: string[]): voi
   }
   if (depart !== undefined && !ISO_DATE.test(depart)) {
     problems.push('data de ida invalida');
+  } else if (depart !== undefined && !dataExiste(depart)) {
+    problems.push(`data de ida invalida: ${depart} nao existe no calendario`);
   }
   if (back != null && !ISO_DATE.test(back)) {
     problems.push('data de volta invalida');
+  } else if (back != null && !dataExiste(back)) {
+    problems.push(`data de volta invalida: ${back} nao existe no calendario`);
   }
   if (depart !== undefined && back != null && back < depart) {
     problems.push('a volta nao pode ser antes da ida');

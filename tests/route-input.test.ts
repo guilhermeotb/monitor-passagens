@@ -112,6 +112,21 @@ describe('parseRouteCreate', () => {
     assert.match(problemas.join(), /volta nao pode ser antes/);
   });
 
+  it('recusa data com formato certo que nao existe no calendario', () => {
+    const problemas = problemasAoCriar({ ...rotaBase, return_date: '2027-30-01' });
+    assert.match(problemas.join(), /2027-30-01 nao existe no calendario/);
+  });
+
+  it('recusa 29 de fevereiro fora de ano bissexto', () => {
+    const problemas = problemasAoCriar({ ...rotaBase, depart_date: '2027-02-29' });
+    assert.match(problemas.join(), /2027-02-29 nao existe no calendario/);
+  });
+
+  it('aceita 29 de fevereiro em ano bissexto', () => {
+    const rota = parseRouteCreate({ ...rotaBase, depart_date: '2028-02-29', return_date: '' });
+    assert.equal(rota.depart_date, '2028-02-29');
+  });
+
   it('recusa data fora do formato ISO', () => {
     assert.match(problemasAoCriar({ ...rotaBase, depart_date: '08/10/2026' }).join(), /data de ida/);
   });
@@ -192,6 +207,13 @@ describe('parseRouteUpdate', () => {
 
   it('recusa modo de aviso desconhecido no update', () => {
     assert.throws(() => parseRouteUpdate({ alert_mode: 'valido' }, rotaBase), ValidationError);
+  });
+
+  it('recusa data que nao existe no calendario no update', () => {
+    assert.throws(
+      () => parseRouteUpdate({ return_date: '2027-30-01' }, rotaBase),
+      ValidationError,
+    );
   });
 
   it('altera e limpa o horario de relatorio', () => {
