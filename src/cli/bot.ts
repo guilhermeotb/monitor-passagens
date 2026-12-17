@@ -137,11 +137,13 @@ function linhaVoo(voo: {
 
 /**
  * Comparativo por fonte: preco de cada uma clicavel quando ha link, a mais
- * barata primeiro com 🥇. null quando a rodada nao teve oferta elegivel.
+ * barata primeiro com 🥇; quem foi consultado sem oferta elegivel entra como
+ * "sem oferta". null quando a rodada nao teve oferta elegivel.
  */
 function linhaFontes(fontes: FonteBest[] | undefined): string | null {
   if (!fontes?.length) return null;
   const partes = fontes.map((f, i) => {
+    if (f.price == null) return `${escaparHtml(f.source)} sem oferta`;
     const texto = `${i === 0 ? '🥇 ' : ''}${f.source} ${brl(f.price)}`;
     return f.link
       ? `<a href="${escaparHtml(f.link)}">${escaparHtml(texto)}</a>`

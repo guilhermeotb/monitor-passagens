@@ -257,6 +257,7 @@ test('formatarResultado compara as fontes com preco e link da oferta', () => {
       fontes: [
         { source: 'kiwi', price: 904, link: 'https://kiwi.com/oferta' },
         { source: 'google', price: 1050, link: null },
+        { source: 'maxmilhas', price: null, link: null },
       ],
     },
   ]).replace(/\u00A0/g, ' ');
@@ -265,4 +266,6 @@ test('formatarResultado compara as fontes com preco e link da oferta', () => {
   /* Fonte sem link nao vira ancora; a mais barata vem primeiro. */
   assert.ok(!texto.includes('<a href="https://google'));
   assert.ok(texto.indexOf('kiwi R$ 904') < texto.indexOf('google R$ 1.050'));
+  /* Fonte consultada sem oferta elegivel aparece, sem preco. */
+  assert.ok(texto.includes('maxmilhas sem oferta'));
 });

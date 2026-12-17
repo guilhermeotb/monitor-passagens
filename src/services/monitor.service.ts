@@ -12,7 +12,8 @@ import { alertService, brl } from './alert.service';
 /** Melhor oferta de uma fonte na rodada — o comparativo que o /checar mostra. */
 export interface FonteBest {
   source: string;
-  price: number;
+  /** null = fonte consultada que nao trouxe oferta elegivel para comparar. */
+  price: number | null;
   link: string | null;
 }
 
@@ -71,20 +72,37 @@ export function isEligible(offer: Offer, route: Route, dias?: ReadonlySet<string
 }
 
 /**
- * Melhor oferta elegivel de cada fonte, da mais barata para a mais cara — o
- * comparativo por fonte do /checar. `fallback` rotula oferta sem `source`:
- * no modo failover o orquestrador nao marca a origem de quem respondeu.
+ * Comparativo por fonte do /checar: a melhor oferta elegivel de cada uma, da
+ * mais barata para a mais cara. Com `consultadas`, toda fonte da rodada
+ * aparece (price null = foi consultada mas nao trouxe oferta elegivel); sem
+ * ela, so as que responderam. `fallback` rotula oferta sem `source` — no modo
+ * failover o orquestrador nao marca a origem de quem respondeu.
  */
-export function melhorPorFonte(offers: Offer[], fallback: string): FonteBest[] {
+export function melhorPorFonte(
+  offers: Offer[],
+  fallback: string,
+  consultadas?: readonly string[],
+): FonteBest[] {
   const porFonte = new Map<string, Offer>();
   for (const offer of offers) {
     const chave = offer.source ?? fallback;
     const atual = porFonte.get(chave);
     if (!atual || offer.price < atual.price) porFonte.set(chave, offer);
   }
-  return [...porFonte.entries()]
-    .map(([source, offer]) => ({ source, price: offer.price, link: offer.link }))
-    .sort((a, b) => a.price - b.price);
+  const nomes = consultadas ?? [...porFonte.keys()];
+  return nomes
+    .map((source) => {
+      const offer = porFonte.get(source);
+      return offer
+        ? { source, price: offer.price, link: offer.link }
+        : { source, price: null, link: null };
+    })
+    .sort((a, b) => {
+      if (a.price == null && b.price == null) return 0;
+      if (a.price == null) return 1;
+      if (b.price == null) return -1;
+      return a.price - b.price;
+    });
 }
 
 /** Provedores entregam data como texto ISO; a coluna e datetime. */
@@ -144,6 +162,7 @@ export class MonitorService {
 
     let provider: string;
     let offers: Offer[];
+    let consultadas: string[] | undefined;
 
     try {
       const consultar = config.providerMode === 'merge' ? searchAll : searchWithFallback;
@@ -164,6 +183,7 @@ export class MonitorService {
       });
       provider = result.provider;
       offers = result.offers;
+      consultadas = result.consultadas;
     } catch (err) {
       const message = (err as Error).message;
       await checkRepository.insert({
@@ -234,7 +254,7 @@ export class MonitorService {
       bestArrivalAt: best.arrivalAt,
       bestVia: best.via,
       bestStops: best.stopsOut,
-      fontes: melhorPorFonte(eligible, provider),
+      fontes: melhorPorFonte(eligible, provider, consultadas),
       datesSearched: janela.dates.length,
       previousBest,
       allTimeLow,

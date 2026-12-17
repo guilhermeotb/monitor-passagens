@@ -47,3 +47,17 @@ test('melhorPorFonte rotula com o fallback quando a oferta nao marca a fonte', (
     { source: 'travelpayouts', price: 500, link: null },
   ]);
 });
+
+test('melhorPorFonte lista toda fonte consultada; sem oferta elegivel fica com preco null', () => {
+  const fontes = melhorPorFonte(
+    [oferta({ price: 904, source: 'kiwi', link: 'https://kiwi.com/1' })],
+    'kiwi',
+    ['google', 'maxmilhas', 'kiwi'],
+  );
+  /* Com preco primeiro (mesmo fora da ordem consultada), sem oferta por ultimo. */
+  assert.deepEqual(fontes, [
+    { source: 'kiwi', price: 904, link: 'https://kiwi.com/1' },
+    { source: 'google', price: null, link: null },
+    { source: 'maxmilhas', price: null, link: null },
+  ]);
+});
