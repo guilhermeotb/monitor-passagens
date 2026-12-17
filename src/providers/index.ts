@@ -43,11 +43,6 @@ function providersDaVez(): PriceProvider[] {
 export interface SearchResult {
   provider: string;
   offers: Offer[];
-  /**
-   * Nomes de todos os provedores consultados na rodada (modo merge), na ordem
-   * do PROVIDER_ORDER. Ausente no failover, que para no primeiro que responde.
-   */
-  consultadas?: string[];
 }
 
 /** Respiro entre os dias de uma janela: sao chamadas seguidas na mesma fonte. */
@@ -163,7 +158,6 @@ export async function searchAll(query: SearchQuery): Promise<SearchResult> {
   return {
     provider: winners.map((w) => w.name).join('+'),
     offers: winners.flatMap((w) => w.offers),
-    consultadas: providers.map((p) => p.name),
   };
 }
 
