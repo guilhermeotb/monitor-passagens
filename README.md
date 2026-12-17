@@ -1,11 +1,12 @@
 # Monitor de Passagens
 
-> Monitor local e automático de preços de passagens aéreas, com módulo de câmbio (DOLA11, USD, EUR) — tudo num painel web e com alertas no Telegram.
+> Monitor local e automático de preços de passagens aéreas, com módulo de câmbio (DOLA11, USD, EUR) — operado por **bot no Telegram** (que também roda no GitHub Actions, sem PC ligado) ou pelo painel web, com alertas no Telegram.
 
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Fastify](https://img.shields.io/badge/Fastify-4-000000?logo=fastify&logoColor=white)
 ![TypeORM](https://img.shields.io/badge/TypeORM-1-FE0803?logo=typeorm&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-044A64?logo=sqlite&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -36,6 +37,9 @@
 
 **Alertas e operação**
 
+- **Bot no Telegram** para operar tudo pelo celular: cadastrar rotas, consultar na
+  hora, trocar o modo de alerta, agendar relatório diário, ver câmbio e status.
+  Um ciclo por execução; no GitHub Actions roda a cada meia hora — sem PC ligado.
 - Notificação do Windows e **Telegram** (`npm run telegram` descobre o chat id e envia um teste).
 - Backup diário do banco com `mysqldump`, rotação de cópias e poda de ofertas antigas.
 - Pode iniciar junto com o Windows (Agendador de Tarefas ou pasta Startup).
@@ -64,20 +68,26 @@ scripts/         instalação na inicialização do Windows
 
 ## Como rodar
 
-Pré-requisitos: **Node.js 20.19+** (ou 22.12+) e um **MySQL 8** acessível.
+Pré-requisitos: **Node.js 20.19+** (ou 22.12+). O banco é **SQLite** por padrão
+(`data/passagens.db`, sem servidor); MySQL 8 é opcional (`DB_TYPE=mysql`).
 
 ```bash
 # 1. Dependências e configuração
 npm install
 cp .env.example .env        # no Windows: copy .env.example .env
-#    edite DB_USER / DB_PASSWORD e, se quiser, TELEGRAM_BOT_TOKEN
+#    edite TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID (e DB_USER / DB_PASSWORD
+#    só se for usar MySQL)
 
-# 2. Banco vazio (o TypeORM cria as tabelas com DB_SYNCHRONIZE=true)
-mysql -u root -p -e "CREATE DATABASE monitor CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
-
-# 3. Build e execução
+# 2. Build e execução
 npm run build
 npm start                   # painel em http://localhost:3777
+```
+
+Usando MySQL, crie o banco antes de subir (o TypeORM cria as tabelas com
+`DB_SYNCHRONIZE=true`):
+
+```bash
+mysql -u root -p -e "CREATE DATABASE monitor CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 ```
 
 Desenvolvimento (dois terminais):
@@ -93,6 +103,7 @@ Outros comandos úteis:
 |---|---|
 | `npm test` / `npm run typecheck` / `npm run lint` | testes, tipos e lint |
 | `npm run check-now` | consulta todas as rotas uma vez e sai |
+| `npm run bot` | um ciclo do bot do Telegram (comandos pendentes + rodada agendada) e sai |
 | `npm run comparar FOR SSA 2026-12-10` | compara as fontes num trecho, sem cadastrar rota |
 | `npm run telegram` | descobre o chat id do bot e manda uma mensagem de teste |
 | `npm run backtest-cambio -- USD 500` | backtest da estratégia de câmbio contra o CDI |
@@ -104,8 +115,8 @@ obrigatória: sem configurar nada, o monitor usa Kiwi, MaxMilhas e Google Flight
 
 ## Tecnologias
 
-- **Backend:** Node.js, TypeScript, Fastify, TypeORM, MySQL 8 (`mysql2`), node-cron, dotenv,
-  node-notifier
+- **Backend:** Node.js, TypeScript, Fastify, TypeORM, SQLite (`better-sqlite3`) ou
+  MySQL 8 (`mysql2`), node-cron, dotenv, node-notifier
 - **Frontend:** React 19, Vite, Tailwind CSS 4
 - **Dados externos:** Kiwi, MaxMilhas, Google Flights, Travelpayouts, Amadeus, Banco Central
   (PTAX/SGS), AwesomeAPI, Yahoo Finance, Mercado Bitcoin
@@ -337,7 +348,7 @@ da última hora — nada de responder mensagem velha de 24h atrás.
 
 ### Comandos
 
-`/ajuda` · `/rotas` · `/rota FOR GRU 2026-05-10 [volta] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]` · `/remover <id>` · `/checar [id]` · `/cambio` · `/status`
+`/ajuda` · `/rotas` · `/rota FOR GRU 2026-05-10 [volta] [flex:N] [limite:N] [adultos:N] [conexoes:N] [bag]` · `/remover <id>` · `/checar [id]` · `/modo <id> <queda|completa>` · `/hora <id> <HH:MM|off>` · `/cambio` · `/status`
 
 ### SQLite no Actions, MySQL no Windows
 
@@ -468,6 +479,7 @@ src/
     cambio.service.ts   cotações, sinal, carteira, alertas e backtest de câmbio
   infra/
     notifier.ts         notificação do Windows + Telegram
+    telegram.ts         cliente mínimo da Bot API (compartilhado pelo CLI e pelo bot)
     backup.ts           mysqldump diário, com rotação e conferência do arquivo
   http/
     server.ts           Fastify, parser de corpo vazio, tratamento de erro
@@ -486,6 +498,7 @@ src/
     awesome.ts          AwesomeAPI: cotação comercial ao vivo de USD/EUR
     yahoo.ts            Yahoo Finance: cotação do DOLA11 na B3
   index.ts              inicialização
+  cli/bot.ts            bot do Telegram: um ciclo por execução (comandos + rodada)
   cli/check-now.ts      consulta avulsa pelo terminal
   cli/comparar.ts       compara as fontes lado a lado num trecho
   cli/migrar-mysql.ts   traz o histórico do SQLite antigo para o MySQL
