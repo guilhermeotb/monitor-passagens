@@ -49,6 +49,7 @@ const CAMPOS_ROTA: Record<string, string> = {
   limite: 'price_limit',
   adultos: 'adults',
   conexoes: 'max_stops',
+  modo: 'alert_mode',
 };
 
 /**
@@ -98,9 +99,10 @@ export function formatarRotas(rotas: RouteSummary[]): string {
     const volta = r.return_date ? ` → ${r.destination} ${r.return_date}` : '';
     const janela = r.depart_window_days > 0 ? ` ±${r.depart_window_days}d` : '';
     const inativa = r.active ? '' : ' · 💤 inativa';
+    const modo = r.alert_mode === 'completa' ? ' · 🔔 completa' : '';
     return (
       `✈️ <b>#${r.id}</b> ${r.origin}→${r.destination}${volta} ${r.depart_date}${janela}` +
-      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${inativa}`
+      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${modo}${inativa}`
     );
   });
   return `🗺️ <b>Rotas</b> (${rotas.length})\n\n${linhas.join('\n')}`;
@@ -172,8 +174,9 @@ const AJUDA = [
   '🗺️ /rotas — rotas cadastradas e preco atual',
   '➕ /rota — cadastra uma rota para monitorar',
   '   <code>/rota FOR GRU 2026-05-10 limite:1500</code>',
-  '   <i>opcoes: volta · flex:N · limite:N · adultos:N · conexoes:N · bag</i>',
+  '   <i>opcoes: volta · flex:N · limite:N · adultos:N · conexoes:N · bag · modo:queda|completa</i>',
   '   <i>guia completo: mande /rota sem argumentos</i>',
+  '🔔 /modo 3 completa — tipo de aviso: queda (so queda) ou completa (mudanca + alerta)',
   '🗑️ /remover 3 — apaga a rota 3',
   '🔍 /checar — consulta os provedores agora (todas as rotas)',
   '🎯 /checar 3 — so a rota 3',
@@ -202,6 +205,7 @@ const GUIA_ROTA = [
   '👤 adultos:2 = numero de passageiros, de 1 a 9 (opcional)',
   '🔁 conexoes:1 = no maximo 1 escala; 0 e voo direto, de 0 a 3 (opcional)',
   '🧳 bag = so oferece tarifa com bagagem despachada (opcional)',
+  '🔔 modo:queda|completa = tipo de aviso: so queda (padrao) ou qualquer mudanca + alerta (opcional)',
   '',
   'So origem, destino e ida sao obrigatorios — o resto pode faltar.',
   'A rota entra na proxima rodada agendada — ou mande /checar para consultar agora.',
@@ -272,6 +276,22 @@ async function executar(cmd: Comando): Promise<string> {
       }
       await routeService.create(corpo);
       return '✅ Rota cadastrada! Ela entra na proxima rodada agendada — ou mande /checar para consultar agora.';
+    }
+
+    case 'modo': {
+      const id = Number(cmd.args[0]);
+      const modo = (cmd.args[1] ?? '').toLowerCase();
+      if (!Number.isInteger(id) || id <= 0 || (modo !== 'queda' && modo !== 'completa')) {
+        return (
+          'ℹ️ Uso: /modo <code>id</code> <code>queda</code> ou <code>completa</code>\n' +
+          '· <b>queda</b> = aviso so quando o preco cai\n' +
+          '· <b>completa</b> = aviso a cada mudanca (subiu ou caiu) + alerta de preco'
+        );
+      }
+      const rota = await routeRepository.findById(id);
+      if (!rota) return `❌ Rota #${cmd.args[0]} nao encontrada. Os ids estao em /rotas.`;
+      await routeService.update(id, { alert_mode: modo });
+      return `🔔 Rota <b>#${id}</b> agora avisa no modo <b>${modo}</b>.`;
     }
 
     case 'remover':

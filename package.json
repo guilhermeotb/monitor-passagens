@@ -10,7 +10,7 @@
     "web:build": "vite build --config web/vite.config.mts",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "tsx --test tests/route-input.test.ts tests/date-window.test.ts tests/format.test.ts tests/airports.test.ts tests/providers.test.ts tests/notifier.test.ts tests/cambio.test.ts tests/bot.test.ts",
+    "test": "tsx --test tests/route-input.test.ts tests/date-window.test.ts tests/format.test.ts tests/airports.test.ts tests/providers.test.ts tests/notifier.test.ts tests/cambio.test.ts tests/bot.test.ts tests/alert.test.ts",
     "lint": "eslint src web/src tests",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.json && tsc -p web/tsconfig.json --noEmit && vite build --config web/vite.config.mts",

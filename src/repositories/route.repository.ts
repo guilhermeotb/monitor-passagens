@@ -12,6 +12,7 @@ const EDITABLE = [
   'price_limit',
   'max_stops',
   'require_checked_bag',
+  'alert_mode',
   'notes',
   'active',
 ] as const;

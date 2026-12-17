@@ -19,6 +19,7 @@ const rotaBase: RouteFields = {
   price_limit: 900,
   max_stops: 2,
   require_checked_bag: 0,
+  alert_mode: 'queda',
   notes: null,
 };
 
@@ -60,6 +61,22 @@ describe('parseRouteCreate', () => {
   it('converte bagagem para 0 ou 1', () => {
     assert.equal(parseRouteCreate({ ...rotaBase, require_checked_bag: '1' }).require_checked_bag, 1);
     assert.equal(parseRouteCreate({ ...rotaBase, require_checked_bag: '' }).require_checked_bag, 0);
+  });
+
+  it('assume modo de aviso queda quando nao vem nada', () => {
+    const rota = parseRouteCreate({ origin: 'FOR', destination: 'GRU', depart_date: '2026-10-08' });
+    assert.equal(rota.alert_mode, 'queda');
+  });
+
+  it('aceita modo de aviso completa', () => {
+    assert.equal(parseRouteCreate({ ...rotaBase, alert_mode: 'completa' }).alert_mode, 'completa');
+  });
+
+  it('recusa modo de aviso desconhecido', () => {
+    assert.match(
+      problemasAoCriar({ ...rotaBase, alert_mode: 'sossegado' }).join(),
+      /modo de aviso/,
+    );
   });
 
   it('recusa IATA com tamanho errado', () => {
@@ -147,6 +164,16 @@ describe('parseRouteUpdate', () => {
     assert.equal(parseRouteUpdate({ active: false }, rotaBase).active, 0);
     assert.equal(parseRouteUpdate({ active: true }, rotaBase).active, 1);
   });
+
+  it('altera o modo de aviso', () => {
+    assert.deepEqual(parseRouteUpdate({ alert_mode: 'completa' }, rotaBase), {
+      alert_mode: 'completa',
+    });
+  });
+
+  it('recusa modo de aviso desconhecido no update', () => {
+    assert.throws(() => parseRouteUpdate({ alert_mode: 'valido' }, rotaBase), ValidationError);
+  });
 });
 
 describe('affectsSearch', () => {
@@ -161,5 +188,7 @@ describe('affectsSearch', () => {
     assert.equal(affectsSearch({ price_limit: 500 }), false);
     assert.equal(affectsSearch({ active: 0 }), false);
     assert.equal(affectsSearch({ notes: 'oi' }), false);
+    // Mudar o modo de aviso nao muda o que se consulta: nao pede releitura.
+    assert.equal(affectsSearch({ alert_mode: 'completa' }), false);
   });
 });

@@ -10,6 +10,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export const MAX_WINDOW_DAYS = 7;
 
+/** Como a rota avisa: so queda de preco, ou qualquer mudanca + alerta. */
+export const ALERT_MODES = ['queda', 'completa'] as const;
+export type AlertMode = (typeof ALERT_MODES)[number];
+
 /** Campos que o usuario controla numa rota. */
 export interface RouteFields {
   origin: string;
@@ -21,6 +25,7 @@ export interface RouteFields {
   price_limit: number | null;
   max_stops: number;
   require_checked_bag: number;
+  alert_mode: AlertMode;
   notes: string | null;
 }
 
@@ -69,6 +74,16 @@ function optionalNumber(
   return parsed;
 }
 
+function parseAlertMode(value: unknown, problems: string[]): AlertMode | null {
+  if (isBlank(value)) return null;
+  const modo = String(value).trim().toLowerCase();
+  if (!(ALERT_MODES as readonly string[]).includes(modo)) {
+    problems.push('modo de aviso invalido (use queda ou completa)');
+    return null;
+  }
+  return modo as AlertMode;
+}
+
 /** Aplica as regras que valem para o par de campos, ja normalizados. */
 function checkConsistency(fields: Partial<RouteFields>, problems: string[]): void {
   const { origin, destination, depart_date: depart, return_date: back } = fields;
@@ -111,6 +126,7 @@ export function parseRouteCreate(body: unknown): RouteCreateInput {
     price_limit: optionalNumber(b.price_limit, 'limite de preco', problems, { min: 0 }),
     max_stops: optionalNumber(b.max_stops, 'conexoes', problems, { min: 0, max: 3 }) ?? 2,
     require_checked_bag: b.require_checked_bag ? 1 : 0,
+    alert_mode: parseAlertMode(b.alert_mode, problems) ?? 'queda',
     notes: isBlank(b.notes) ? null : String(b.notes).trim(),
   };
 
@@ -152,6 +168,10 @@ export function parseRouteUpdate(body: unknown, current: RouteFields): RouteUpda
     patch.max_stops = optionalNumber(b.max_stops, 'conexoes', problems, { min: 0, max: 3 }) ?? 2;
   }
   if ('require_checked_bag' in b) patch.require_checked_bag = b.require_checked_bag ? 1 : 0;
+  if ('alert_mode' in b) {
+    const modo = parseAlertMode(b.alert_mode, problems);
+    if (modo) patch.alert_mode = modo;
+  }
   if ('notes' in b) patch.notes = isBlank(b.notes) ? null : String(b.notes).trim();
   if ('active' in b) patch.active = b.active ? 1 : 0;
 

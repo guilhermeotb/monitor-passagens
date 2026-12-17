@@ -19,6 +19,7 @@ function rota(campos: Partial<RouteSummary> = {}): RouteSummary {
     price_limit: 1500,
     max_stops: 2,
     require_checked_bag: 0,
+    alert_mode: 'queda',
     notes: null,
     active: 1,
     created_at: new Date('2026-12-01T12:00:00Z'),
@@ -77,6 +78,12 @@ test('parseArgsRota transforma posicionais e flags no corpo da rota', () => {
   const semVolta = parseArgsRota(['FOR', 'GRU', '2026-05-10', 'flex:3']);
   assert.equal(semVolta.return_date, undefined);
   assert.equal(semVolta.depart_window_days, '3');
+
+  /* modo: vira alert_mode no corpo. */
+  assert.equal(
+    parseArgsRota(['FOR', 'GRU', '2026-05-10', 'modo:completa']).alert_mode,
+    'completa',
+  );
 });
 
 test('dividirMensagem respeita o limite cortando em linhas', () => {
@@ -112,4 +119,12 @@ test('formatarRotas resume cadastro, preco e limites', () => {
   assert.ok(semPreco.includes('→ GRU 2026-05-17'));
   assert.ok(semPreco.includes('💤 inativa'));
   assert.ok(!semPreco.includes('±'));
+});
+
+test('formatarRotas marca a rota que esta em modo completa', () => {
+  const completa = formatarRotas([rota({ alert_mode: 'completa' })]).replace(/\u00A0/g, ' ');
+  assert.ok(completa.includes('🔔 completa'));
+
+  const queda = formatarRotas([rota({ alert_mode: 'queda' })]).replace(/\u00A0/g, ' ');
+  assert.ok(!queda.includes('🔔'));
 });

@@ -61,6 +61,29 @@ function motives({ route, best, previousBest, allTimeLow }: AlertContext): Motiv
   return found;
 }
 
+/**
+ * Relatorio de mudanca do modo 'completa': qualquer variacao de preco desde a
+ * ultima consulta, para cima ou para baixo. Null quando nao ha o que relatar
+ * (modo 'queda', primeira consulta ou preco igual ao anterior).
+ */
+export function relatoMudanca(
+  route: Pick<Route, 'alert_mode' | 'origin' | 'destination'>,
+  bestPrice: number,
+  previousBest: number | null,
+): { title: string; message: string } | null {
+  if (route.alert_mode !== 'completa') return null;
+  if (previousBest == null || previousBest <= 0 || bestPrice === previousBest) return null;
+
+  const deltaPct = ((bestPrice - previousBest) / previousBest) * 100;
+  const caiu = bestPrice < previousBest;
+  return {
+    title: `✈️ ${route.origin} → ${route.destination} por ${brl(bestPrice)}`,
+    message:
+      `${caiu ? '📉' : '📈'} ${caiu ? 'caiu' : 'subiu'} ${Math.abs(deltaPct).toFixed(1)}% ` +
+      `desde a ultima consulta (${brl(previousBest)} -> ${brl(bestPrice)})`,
+  };
+}
+
 export class AlertService {
   /**
    * Evita repetir o mesmo alerta a cada consulta enquanto o preco oscila em
@@ -91,10 +114,25 @@ export class AlertService {
 
   /** Decide se este preco merece um alerta e, se merecer, dispara. */
   async evaluate(context: AlertContext): Promise<void> {
+    const { route, best, previousBest } = context;
+
+    /* Modo completa: relata toda mudanca de preco, suba ou queda, no horario
+       da consulta. Nao passa por cooldown — a propria agenda ja limita o ritmo. */
+    const relato = relatoMudanca(route, best.price, previousBest);
+    if (relato) {
+      await this.send({
+        routeId: route.id,
+        reason: 'mudanca_preco',
+        price: best.price,
+        link: best.link,
+        title: relato.title,
+        message: relato.message,
+      });
+    }
+
     const found = motives(context);
     if (found.length === 0) return;
 
-    const { route, best } = context;
     const isNewLow = found.some((m) => m.reason === 'menor_preco_historico');
 
     /* Numa rota com janela o preco sem a data nao serve para nada: quem recebe

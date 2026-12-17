@@ -45,6 +45,10 @@ export class Route {
   @Column({ type: 'tinyint', default: 0 })
   require_checked_bag: number;
 
+  /** Como a rota avisa: 'queda' so quando o preco cai; 'completa' em qualquer mudanca. */
+  @Column({ type: 'varchar', length: 10, default: 'queda' })
+  alert_mode: string;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   notes: string | null;
 
