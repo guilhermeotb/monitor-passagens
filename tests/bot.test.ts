@@ -231,6 +231,8 @@ test('formatarResultado nao inventa horario nem link quando faltam', () => {
   assert.ok(!texto.includes('Ver oferta'));
   assert.ok(texto.includes('Azul'));
   assert.ok(texto.includes('direto'));
+  /* Sem fontes no resultado, a linha do comparativo nao aparece. */
+  assert.ok(!texto.includes('fontes:'));
 });
 
 test('formatarResultado identifica a rota mesmo sem oferta ou com erro', () => {
@@ -241,4 +243,26 @@ test('formatarResultado identifica a rota mesmo sem oferta ou com erro', () => {
   assert.ok(texto.includes('rota #4 FOR→SSA'));
   assert.ok(texto.includes('rota #5 FOR→SSA'));
   assert.ok(texto.includes('timeout &lt;dos provedores&gt;'));
+});
+
+test('formatarResultado compara as fontes com preco e link da oferta', () => {
+  const texto = formatarResultado([
+    {
+      routeId: 1,
+      status: 'ok',
+      provider: 'kiwi+google',
+      bestPrice: 904,
+      origin: 'POA',
+      destination: 'BSB',
+      fontes: [
+        { source: 'kiwi', price: 904, link: 'https://kiwi.com/oferta' },
+        { source: 'google', price: 1050, link: null },
+      ],
+    },
+  ]).replace(/\u00A0/g, ' ');
+  assert.ok(texto.includes('fontes: <a href="https://kiwi.com/oferta">🥇 kiwi R$ 904</a>'));
+  assert.ok(texto.includes(' · google R$ 1.050'));
+  /* Fonte sem link nao vira ancora; a mais barata vem primeiro. */
+  assert.ok(!texto.includes('<a href="https://google'));
+  assert.ok(texto.indexOf('kiwi R$ 904') < texto.indexOf('google R$ 1.050'));
 });

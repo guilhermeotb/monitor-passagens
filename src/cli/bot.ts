@@ -21,7 +21,7 @@ import { type Update, chamar } from '../infra/telegram';
 import { log } from '../logger';
 import { routeRepository } from '../repositories/route.repository';
 import { cambioService, type Panorama } from '../services/cambio.service';
-import { type CheckResult, brl, monitorService } from '../services/monitor.service';
+import { type CheckResult, type FonteBest, brl, monitorService } from '../services/monitor.service';
 import { type RouteSummary, routeService } from '../services/route.service';
 import { schedulerService } from '../services/scheduler.service';
 import { type AppStatus, statusService } from '../services/status.service';
@@ -135,6 +135,21 @@ function linhaVoo(voo: {
   return partes.length ? partes.join(' · ') : null;
 }
 
+/**
+ * Comparativo por fonte: preco de cada uma clicavel quando ha link, a mais
+ * barata primeiro com 🥇. null quando a rodada nao teve oferta elegivel.
+ */
+function linhaFontes(fontes: FonteBest[] | undefined): string | null {
+  if (!fontes?.length) return null;
+  const partes = fontes.map((f, i) => {
+    const texto = `${i === 0 ? '🥇 ' : ''}${f.source} ${brl(f.price)}`;
+    return f.link
+      ? `<a href="${escaparHtml(f.link)}">${escaparHtml(texto)}</a>`
+      : escaparHtml(texto);
+  });
+  return `fontes: ${partes.join(' · ')}`;
+}
+
 export function formatarRotas(rotas: RouteSummary[]): string {
   if (rotas.length === 0) return '🗺️ Nenhuma rota cadastrada. Exemplo: /rota FOR GRU 2026-05-10';
   const linhas = rotas.map((r) => {
@@ -179,9 +194,11 @@ export function formatarResultado(resultados: CheckResult[]): string {
         paradas: r.bestStops,
         link: r.bestLink,
       });
+      const fontes = linhaFontes(r.fontes);
       return (
         `✅ rota #${r.routeId}${onde}${data} · <b>${brl(r.bestPrice)}</b>${anterior} via ${r.provider}` +
-        (voo ? `\n  ${voo}` : '')
+        (voo ? `\n  ${voo}` : '') +
+        (fontes ? `\n  ${fontes}` : '')
       );
     }
     if (r.status === 'empty') {

@@ -9,6 +9,13 @@ import { offerRepository } from '../repositories/offer.repository';
 import { routeRepository } from '../repositories/route.repository';
 import { alertService, brl } from './alert.service';
 
+/** Melhor oferta de uma fonte na rodada — o comparativo que o /checar mostra. */
+export interface FonteBest {
+  source: string;
+  price: number;
+  link: string | null;
+}
+
 export interface CheckResult {
   routeId: number;
   status: 'ok' | 'empty' | 'error';
@@ -27,6 +34,8 @@ export interface CheckResult {
   /** Aeroportos de conexao da ida ("SSA, REC"); null quando a fonte nao informa. */
   bestVia?: string | null;
   bestStops?: number | null;
+  /** Melhor oferta elegivel de cada fonte da rodada, da mais barata para a mais cara. */
+  fontes?: FonteBest[];
   /** Quantos dias foram consultados nesta rodada. */
   datesSearched?: number;
   previousBest?: number | null;
@@ -59,6 +68,23 @@ export function isEligible(offer: Offer, route: Route, dias?: ReadonlySet<string
     if (data !== null && !dias.has(data)) return false;
   }
   return true;
+}
+
+/**
+ * Melhor oferta elegivel de cada fonte, da mais barata para a mais cara — o
+ * comparativo por fonte do /checar. `fallback` rotula oferta sem `source`:
+ * no modo failover o orquestrador nao marca a origem de quem respondeu.
+ */
+export function melhorPorFonte(offers: Offer[], fallback: string): FonteBest[] {
+  const porFonte = new Map<string, Offer>();
+  for (const offer of offers) {
+    const chave = offer.source ?? fallback;
+    const atual = porFonte.get(chave);
+    if (!atual || offer.price < atual.price) porFonte.set(chave, offer);
+  }
+  return [...porFonte.entries()]
+    .map(([source, offer]) => ({ source, price: offer.price, link: offer.link }))
+    .sort((a, b) => a.price - b.price);
 }
 
 /** Provedores entregam data como texto ISO; a coluna e datetime. */
@@ -208,6 +234,7 @@ export class MonitorService {
       bestArrivalAt: best.arrivalAt,
       bestVia: best.via,
       bestStops: best.stopsOut,
+      fontes: melhorPorFonte(eligible, provider),
       datesSearched: janela.dates.length,
       previousBest,
       allTimeLow,
