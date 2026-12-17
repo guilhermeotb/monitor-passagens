@@ -8,13 +8,13 @@
  *   3. grava o offset e sai. O estado vive em data/passagens.db; no Actions o
  *      cache da pasta data/ leva tudo de uma execucao para a outra.
  *
- * Comandos: /ajuda /status /rotas /rota /remover /checar /cambio
+ * Comandos: /ajuda /status /rotas /rota /remover /modo /hora /checar /cambio
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { config } from '../config';
 import { ValidationError } from '../domain/errors';
-import { parseRouteCreate } from '../domain/route-input';
+import { HH_MM, parseRouteCreate } from '../domain/route-input';
 import { closeDatabase, initDatabase } from '../db/data-source';
 import { escaparHtml } from '../infra/notifier';
 import { type Update, chamar } from '../infra/telegram';
@@ -50,12 +50,13 @@ const CAMPOS_ROTA: Record<string, string> = {
   adultos: 'adults',
   conexoes: 'max_stops',
   modo: 'alert_mode',
+  hora: 'report_time',
 };
 
 /**
  * Os posicionais viram o corpo que o parseRouteCreate espera:
  * /rota FOR GRU 2026-05-10 [2026-05-17] [flex:2] [limite:1500]
- *      [adultos:2] [conexoes:1] [bag]
+ *      [adultos:2] [conexoes:1] [bag] [hora:09:00]
  * O que faltar ou estiver errado quem reporta e o parseRouteCreate —
  * aqui so se troca posicao por nome de campo.
  */
@@ -69,9 +70,14 @@ export function parseArgsRota(args: string[]): Record<string, unknown> {
     i += 1;
   }
   for (; i < resto.length; i += 1) {
-    const [chave, valor] = resto[i].split(':');
-    if (chave === 'bag') corpo.require_checked_bag = 1;
-    else if (valor !== undefined && chave in CAMPOS_ROTA) corpo[CAMPOS_ROTA[chave]] = valor;
+    const idx = resto[i].indexOf(':');
+    const chave = idx > 0 ? resto[i].slice(0, idx) : resto[i];
+    if (chave === 'bag') {
+      corpo.require_checked_bag = 1;
+    } else if (idx > 0 && chave in CAMPOS_ROTA) {
+      /* slice mantem o valor inteiro: "hora:09:00" tem dois dois-pontos. */
+      corpo[CAMPOS_ROTA[chave]] = resto[i].slice(idx + 1);
+    }
   }
   return corpo;
 }
@@ -100,9 +106,10 @@ export function formatarRotas(rotas: RouteSummary[]): string {
     const janela = r.depart_window_days > 0 ? ` ±${r.depart_window_days}d` : '';
     const inativa = r.active ? '' : ' · 💤 inativa';
     const modo = r.alert_mode === 'completa' ? ' · 🔔 completa' : '';
+    const hora = r.report_time ? ` · 🕐 ${r.report_time}` : '';
     return (
       `✈️ <b>#${r.id}</b> ${r.origin}→${r.destination}${volta} ${r.depart_date}${janela}` +
-      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${modo}${inativa}`
+      ` · ${preco} · 🔄 ${r.checks} consulta(s)${limite}${modo}${hora}${inativa}`
     );
   });
   return `🗺️ <b>Rotas</b> (${rotas.length})\n\n${linhas.join('\n')}`;
@@ -174,9 +181,10 @@ const AJUDA = [
   '🗺️ /rotas — rotas cadastradas e preco atual',
   '➕ /rota — cadastra uma rota para monitorar',
   '   <code>/rota FOR GRU 2026-05-10 limite:1500</code>',
-  '   <i>opcoes: volta · flex:N · limite:N · adultos:N · conexoes:N · bag · modo:queda|completa</i>',
+  '   <i>opcoes: volta · flex:N · limite:N · adultos:N · conexoes:N · bag · modo:queda|completa · hora:HH:MM</i>',
   '   <i>guia completo: mande /rota sem argumentos</i>',
   '🔔 /modo 3 completa — tipo de aviso: queda (so queda) ou completa (mudanca + alerta)',
+  '🕐 /hora 3 09:00 — relatorio do preco todo dia nesse horario, mude ou nao',
   '🗑️ /remover 3 — apaga a rota 3',
   '🔍 /checar — consulta os provedores agora (todas as rotas)',
   '🎯 /checar 3 — so a rota 3',
@@ -206,6 +214,7 @@ const GUIA_ROTA = [
   '🔁 conexoes:1 = no maximo 1 escala; 0 e voo direto, de 0 a 3 (opcional)',
   '🧳 bag = so oferece tarifa com bagagem despachada (opcional)',
   '🔔 modo:queda|completa = tipo de aviso: so queda (padrao) ou qualquer mudanca + alerta (opcional)',
+  '🕐 hora:09:00 = relatorio diario do preco nesse horario, mude ou nao (opcional)',
   '',
   'So origem, destino e ida sao obrigatorios — o resto pode faltar.',
   'A rota entra na proxima rodada agendada — ou mande /checar para consultar agora.',
@@ -292,6 +301,26 @@ async function executar(cmd: Comando): Promise<string> {
       if (!rota) return `❌ Rota #${cmd.args[0]} nao encontrada. Os ids estao em /rotas.`;
       await routeService.update(id, { alert_mode: modo });
       return `🔔 Rota <b>#${id}</b> agora avisa no modo <b>${modo}</b>.`;
+    }
+
+    case 'hora': {
+      const id = Number(cmd.args[0]);
+      const hora = (cmd.args[1] ?? '').toLowerCase();
+      if (!Number.isInteger(id) || id <= 0 || (!HH_MM.test(hora) && hora !== 'off')) {
+        return (
+          'ℹ️ Uso: /hora <code>id</code> <code>HH:MM</code> — ex.: /hora 1 09:00\n' +
+          '· manda o preco da rota todo dia nesse horario, mude ou nao\n' +
+          '· /hora <code>id</code> off desliga o relatorio'
+        );
+      }
+      const rota = await routeRepository.findById(id);
+      if (!rota) return `❌ Rota #${cmd.args[0]} nao encontrada. Os ids estao em /rotas.`;
+      if (hora === 'off') {
+        await routeService.update(id, { report_time: null });
+        return `🕐 Rota <b>#${id}</b> sem relatorio de horario.`;
+      }
+      await routeService.update(id, { report_time: hora });
+      return `🕐 Rota <b>#${id}</b> manda o preco todo dia as <b>${hora}</b>.`;
     }
 
     case 'remover':
@@ -400,6 +429,7 @@ async function main(): Promise<void> {
   gravarOffset(offset);
 
   await schedulerService.runIfDue('github-actions');
+  await schedulerService.runReports();
 }
 
 if (require.main === module) {

@@ -2,6 +2,8 @@ import { ValidationError } from './errors';
 
 const IATA = /^[A-Z]{3}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Hora do relatorio de preco: "09:00", "23:59". Exportada para o bot validar /hora. */
+export const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /**
  * Teto da flexibilidade de datas. Cada dia da janela e uma consulta a mais por
@@ -26,6 +28,8 @@ export interface RouteFields {
   max_stops: number;
   require_checked_bag: number;
   alert_mode: AlertMode;
+  /** Hora (HH:MM) do relatorio diario de preco; null desliga o relatorio. */
+  report_time: string | null;
   notes: string | null;
 }
 
@@ -84,6 +88,17 @@ function parseAlertMode(value: unknown, problems: string[]): AlertMode | null {
   return modo as AlertMode;
 }
 
+/** Hora do relatorio ("09:00"). Vazio limpa o relatorio; invalido vira problema. */
+function parseReportTime(value: unknown, problems: string[]): string | null {
+  if (isBlank(value)) return null;
+  const hora = String(value).trim();
+  if (!HH_MM.test(hora)) {
+    problems.push('horario do relatorio invalido (use HH:MM, ex.: 09:00)');
+    return null;
+  }
+  return hora;
+}
+
 /** Aplica as regras que valem para o par de campos, ja normalizados. */
 function checkConsistency(fields: Partial<RouteFields>, problems: string[]): void {
   const { origin, destination, depart_date: depart, return_date: back } = fields;
@@ -127,6 +142,7 @@ export function parseRouteCreate(body: unknown): RouteCreateInput {
     max_stops: optionalNumber(b.max_stops, 'conexoes', problems, { min: 0, max: 3 }) ?? 2,
     require_checked_bag: b.require_checked_bag ? 1 : 0,
     alert_mode: parseAlertMode(b.alert_mode, problems) ?? 'queda',
+    report_time: parseReportTime(b.report_time, problems),
     notes: isBlank(b.notes) ? null : String(b.notes).trim(),
   };
 
@@ -171,6 +187,11 @@ export function parseRouteUpdate(body: unknown, current: RouteFields): RouteUpda
   if ('alert_mode' in b) {
     const modo = parseAlertMode(b.alert_mode, problems);
     if (modo) patch.alert_mode = modo;
+  }
+  if ('report_time' in b) {
+    /* Vazio limpa o relatorio; invalido ja virou problema em parseReportTime. */
+    const hora = parseReportTime(b.report_time, problems);
+    if (hora !== null || isBlank(b.report_time)) patch.report_time = hora;
   }
   if ('notes' in b) patch.notes = isBlank(b.notes) ? null : String(b.notes).trim();
   if ('active' in b) patch.active = b.active ? 1 : 0;

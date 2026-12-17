@@ -84,6 +84,23 @@ export function relatoMudanca(
   };
 }
 
+/**
+ * Relatorio de horario escolhido: o preco atual, mude ou nao. Puro para poder
+ * ser testado sem banco; quem decide quando disparar e o scheduler.
+ */
+export function relatorioHorario(
+  route: Pick<Route, 'origin' | 'destination' | 'report_time' | 'depart_window_days'>,
+  bestPrice: number,
+  bestDate: string | null,
+): { title: string; message: string } {
+  /* Em rota com janela o preco sem a data nao diz para qual dia vale. */
+  const quando = route.depart_window_days > 0 && bestDate ? ` em ${diaCurto(bestDate)}` : '';
+  return {
+    title: `✈️ ${route.origin} → ${route.destination} por ${brl(bestPrice)}${quando}`,
+    message: `🕐 Relatorio das ${route.report_time} — consulta de rotina`,
+  };
+}
+
 export class AlertService {
   /**
    * Evita repetir o mesmo alerta a cada consulta enquanto o preco oscila em
@@ -157,6 +174,20 @@ export class AlertService {
       title: `✈️ ${route.origin} → ${route.destination} por ${brl(best.price)}${quando}`,
       message: found.map((m) => m.line).join('\n'),
     });
+  }
+
+  /**
+   * Relatorio de horario: manda o preco atual mude ou nao. Nao entra na tabela
+   * de notificacoes de proposito — lastSentAt nao filtra por motivo, e um
+   * relatorio de rotina registrado ia engolir o alerta de queda por cooldown.
+   */
+  async enviarRelatorio(
+    route: Route,
+    best: { price: number; date: string | null; link: string | null },
+  ): Promise<void> {
+    const { title, message } = relatorioHorario(route, best.price, best.date);
+    log.info(`relatorio de horario (rota ${route.id}): ${title}`);
+    await deliver({ title, message, link: best.link });
   }
 }
 

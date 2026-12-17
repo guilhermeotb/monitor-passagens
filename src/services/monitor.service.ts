@@ -16,6 +16,8 @@ export interface CheckResult {
   bestPrice?: number;
   /** Dia de ida do melhor preco. Numa rota com janela, o preco sozinho nao diz nada. */
   bestDate?: string | null;
+  /** Link da melhor oferta — o relatorio de horario manda junto. */
+  bestLink?: string | null;
   /** Quantos dias foram consultados nesta rodada. */
   datesSearched?: number;
   previousBest?: number | null;
@@ -26,7 +28,7 @@ export interface CheckResult {
 }
 
 /** Pausa entre rotas para nao estourar o rate limit dos provedores. */
-const PAUSE_BETWEEN_ROUTES_MS = 1_500;
+export const PAUSE_BETWEEN_ROUTES_MS = 1_500;
 
 /**
  * Uma oferta so entra na comparacao se atender as preferencias da rota.
@@ -187,6 +189,7 @@ export class MonitorService {
       provider,
       bestPrice: best.price,
       bestDate,
+      bestLink: best.link,
       datesSearched: janela.dates.length,
       previousBest,
       allTimeLow,

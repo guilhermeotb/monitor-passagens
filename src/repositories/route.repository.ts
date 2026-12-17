@@ -13,6 +13,7 @@ const EDITABLE = [
   'max_stops',
   'require_checked_bag',
   'alert_mode',
+  'report_time',
   'notes',
   'active',
 ] as const;

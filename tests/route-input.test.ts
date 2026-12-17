@@ -20,6 +20,7 @@ const rotaBase: RouteFields = {
   max_stops: 2,
   require_checked_bag: 0,
   alert_mode: 'queda',
+  report_time: null,
   notes: null,
 };
 
@@ -76,6 +77,24 @@ describe('parseRouteCreate', () => {
     assert.match(
       problemasAoCriar({ ...rotaBase, alert_mode: 'sossegado' }).join(),
       /modo de aviso/,
+    );
+  });
+
+  it('assume sem relatorio de horario quando nao vem nada', () => {
+    assert.equal(
+      parseRouteCreate({ origin: 'FOR', destination: 'GRU', depart_date: '2026-10-08' }).report_time,
+      null,
+    );
+  });
+
+  it('aceita horario de relatorio valido', () => {
+    assert.equal(parseRouteCreate({ ...rotaBase, report_time: '09:00' }).report_time, '09:00');
+  });
+
+  it('recusa horario de relatorio invalido', () => {
+    assert.match(
+      problemasAoCriar({ ...rotaBase, report_time: '25:00' }).join(),
+      /horario do relatorio/,
     );
   });
 
@@ -174,6 +193,15 @@ describe('parseRouteUpdate', () => {
   it('recusa modo de aviso desconhecido no update', () => {
     assert.throws(() => parseRouteUpdate({ alert_mode: 'valido' }, rotaBase), ValidationError);
   });
+
+  it('altera e limpa o horario de relatorio', () => {
+    assert.deepEqual(parseRouteUpdate({ report_time: '09:00' }, rotaBase), { report_time: '09:00' });
+    assert.deepEqual(parseRouteUpdate({ report_time: null }, rotaBase), { report_time: null });
+  });
+
+  it('recusa horario de relatorio invalido no update', () => {
+    assert.throws(() => parseRouteUpdate({ report_time: 'abc' }, rotaBase), ValidationError);
+  });
 });
 
 describe('affectsSearch', () => {
@@ -190,5 +218,7 @@ describe('affectsSearch', () => {
     assert.equal(affectsSearch({ notes: 'oi' }), false);
     // Mudar o modo de aviso nao muda o que se consulta: nao pede releitura.
     assert.equal(affectsSearch({ alert_mode: 'completa' }), false);
+    // Mudar a hora do relatorio tambem nao muda o que se consulta.
+    assert.equal(affectsSearch({ report_time: '09:00' }), false);
   });
 });

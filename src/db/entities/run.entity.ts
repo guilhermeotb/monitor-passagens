@@ -7,7 +7,9 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
  */
 @Entity('runs')
 export class Run {
-  @PrimaryColumn({ type: 'varchar', length: 20 })
+  /* 40: os slots de relatorio de horario sao mais longos que os da agenda
+     ("report 2026-08-05 #3 09:00"). */
+  @PrimaryColumn({ type: 'varchar', length: 40 })
   slot_key: string;
 
   @Column({ type: 'datetime', precision: 3 })

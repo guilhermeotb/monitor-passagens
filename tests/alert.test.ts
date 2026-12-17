@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { relatoMudanca } from '../src/services/alert.service';
+import { relatorioHorario, relatoMudanca } from '../src/services/alert.service';
 import type { Route } from '../src/db/entities/route.entity';
 
 const norm = (s: string) => s.replace(/\u00A0/g, ' ');
@@ -37,4 +37,27 @@ test('relata alta de preco no modo completa', () => {
   const relato = relatoMudanca(rota('completa'), 1800, 1500);
   assert.ok(relato);
   assert.match(norm(relato.message), /📈 subiu 20\.0%/);
+});
+
+test('relatorio de horario mostra preco e hora sem data quando a rota e fixa', () => {
+  const rotaFixa = {
+    origin: 'FOR',
+    destination: 'GRU',
+    report_time: '09:00',
+    depart_window_days: 0,
+  };
+  const rel = relatorioHorario(rotaFixa, 1234, null);
+  assert.equal(norm(rel.title), '✈️ FOR → GRU por R$ 1.234');
+  assert.match(norm(rel.message), /🕐 Relatorio das 09:00/);
+});
+
+test('relatorio de horario inclui a data do melhor preco quando ha janela', () => {
+  const rotaJanela = {
+    origin: 'FOR',
+    destination: 'GRU',
+    report_time: '09:00',
+    depart_window_days: 3,
+  };
+  const rel = relatorioHorario(rotaJanela, 1234, '2026-10-08');
+  assert.match(norm(rel.title), /em 08 out/);
 });

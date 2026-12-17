@@ -20,6 +20,7 @@ function rota(campos: Partial<RouteSummary> = {}): RouteSummary {
     max_stops: 2,
     require_checked_bag: 0,
     alert_mode: 'queda',
+    report_time: null,
     notes: null,
     active: 1,
     created_at: new Date('2026-12-01T12:00:00Z'),
@@ -84,6 +85,12 @@ test('parseArgsRota transforma posicionais e flags no corpo da rota', () => {
     parseArgsRota(['FOR', 'GRU', '2026-05-10', 'modo:completa']).alert_mode,
     'completa',
   );
+
+  /* hora: vira report_time no corpo. */
+  assert.equal(
+    parseArgsRota(['FOR', 'GRU', '2026-10-08', 'hora:09:00']).report_time,
+    '09:00',
+  );
 });
 
 test('dividirMensagem respeita o limite cortando em linhas', () => {
@@ -127,4 +134,12 @@ test('formatarRotas marca a rota que esta em modo completa', () => {
 
   const queda = formatarRotas([rota({ alert_mode: 'queda' })]).replace(/\u00A0/g, ' ');
   assert.ok(!queda.includes('🔔'));
+});
+
+test('formatarRotas marca a rota que tem relatorio de horario', () => {
+  const comHora = formatarRotas([rota({ report_time: '09:00' })]).replace(/\u00A0/g, ' ');
+  assert.ok(comHora.includes('🕐 09:00'));
+
+  const semHora = formatarRotas([rota({ report_time: null })]).replace(/\u00A0/g, ' ');
+  assert.ok(!semHora.includes('🕐'));
 });

@@ -49,6 +49,10 @@ export class Route {
   @Column({ type: 'varchar', length: 10, default: 'queda' })
   alert_mode: string;
 
+  /** Hora (HH:MM, fuso do TIMEZONE) do relatorio diario de preco. Null = sem relatorio. */
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  report_time: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   notes: string | null;
 

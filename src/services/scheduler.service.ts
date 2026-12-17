@@ -3,9 +3,11 @@ import { config } from '../config';
 import { backupService } from '../infra/backup';
 import { log } from '../logger';
 import { offerRepository } from '../repositories/offer.repository';
+import { routeRepository } from '../repositories/route.repository';
 import { runRepository } from '../repositories/run.repository';
+import { alertService } from './alert.service';
 import { cambioService } from './cambio.service';
-import { monitorService } from './monitor.service';
+import { monitorService, PAUSE_BETWEEN_ROUTES_MS } from './monitor.service';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -116,6 +118,44 @@ export class SchedulerService {
   }
 
   /**
+   * Relatorio de horario: rota com report_time recebe o preco todo dia nesse
+   * horario, mude ou nao. Usa a mesma maquina de slots da agenda (runs): nao
+   * repete no mesmo dia e recupera o atraso quando o processo estava desligado.
+   */
+  async runReports(): Promise<void> {
+    if (this.running) return;
+
+    const comHorario = (await routeRepository.findActive()).filter((r) => r.report_time);
+    if (comHorario.length === 0) return;
+
+    const now = nowInZone();
+    const agoraMin = now.hour * 60 + now.minute;
+
+    for (const route of comHorario) {
+      const reportTime = route.report_time;
+      if (!reportTime) continue;
+      const [hora, minuto] = reportTime.split(':').map(Number);
+      if (hora * 60 + minuto > agoraMin) continue;
+
+      const slot = `report ${now.date} #${route.id} ${reportTime}`;
+      if (await runRepository.hasRun(slot)) continue;
+      await runRepository.mark(slot);
+
+      const result = await monitorService.checkRoute(route);
+      if (result.status !== 'ok' || result.bestPrice == null) {
+        log.warn(`relatorio das ${reportTime}: rota #${route.id} sem preco`, result.status);
+        continue;
+      }
+      await alertService.enviarRelatorio(route, {
+        price: result.bestPrice,
+        date: result.bestDate ?? null,
+        link: result.bestLink ?? null,
+      });
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_BETWEEN_ROUTES_MS));
+    }
+  }
+
+  /**
    * Faxina diaria: copia primeiro, poda depois. A ordem importa — o backup do
    * dia precisa conter o que a poda vai apagar, senao a unica copia do detalhe
    * some junto.
@@ -187,6 +227,12 @@ export class SchedulerService {
       );
     }
 
+    /* Relatorio de horario das rotas: relogio de minuto a minuto; runReports
+       sai na hora quando nenhuma rota tem report_time. */
+    cron.schedule('* * * * *', () => void this.runReports(), {
+      timezone: config.schedule.timezone,
+    });
+
     const horarios = config.schedule.times.map((t) => `${pad(t.hour)}:${pad(t.minute)}`);
     log.info(
       `agendador ativo (${config.schedule.timezone}), ${horarios.length} horario(s) por dia`,
@@ -208,6 +254,7 @@ export class SchedulerService {
     }
 
     await this.runIfDue('catch-up');
+    await this.runReports();
     await this.manutencaoDiaria('recuperado na inicializacao');
   }
 }
