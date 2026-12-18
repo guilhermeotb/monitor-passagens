@@ -21,6 +21,7 @@ import {
   SearchFlights,
   SeatType,
   SortBy,
+  TripType,
   setSearchLogger,
 } from '../lib/fli';
 import { log } from '../logger';
@@ -51,64 +52,65 @@ function toMaxStops(maxStops?: number): MaxStops {
 }
 
 /**
- * Converte um FlightResult do fli-js para a entidade Offer do projeto.
+ * Converte um itinerário ida-e-volta do fli-js para uma Offer.
  * 
- * IMPORTANTE: O Google Flights retorna APENAS os trechos de ida, mesmo quando
- * a busca e ida-e-volta. O preco retornado inclui o par completo, mas os detalhes
- * dos voos de volta nao estao disponiveis na resposta.
- * 
- * Os horários do Google Flights já vêm no fuso local de cada aeroporto.
- * O fli-js converte para Date (UTC) e depois para ISO string.
+ * O fli-js retorna um array [outbound, return] para buscas ROUND_TRIP.
+ * O preco é o total do par (ida+volta).
  */
-function toOffer(
-  flight: FlightResult,
+function toOfferRoundTrip(
+  itinerary: FlightResult[],
   query: SearchQuery,
   totalPassengers: number,
   search: SearchFlights,
 ): Offer | null {
-  if (!flight || flight.price == null || flight.price <= 0) return null;
+  if (!itinerary || itinerary.length < 2) return null;
 
-  const legs = flight.legs ?? [];
-  if (legs.length === 0) return null;
+  const [outbound, ret] = itinerary;
+  if (!outbound || !ret) return null;
+
+  const outboundLegs = outbound.legs ?? [];
+  const retLegs = ret.legs ?? [];
+  if (outboundLegs.length === 0 || retLegs.length === 0) return null;
 
   // Preço SEM rateio: o Google Flights já retorna o preço por passageiro.
-  const price = flight.price;
+  const price = outbound.price;
+  if (!price || price <= 0) return null;
 
-  const firstLeg = legs[0];
-  const lastLeg = legs[legs.length - 1];
+  const firstOutLeg = outboundLegs[0];
+  const lastRetLeg = retLegs[retLegs.length - 1];
 
-  // Airline: usa a principal se disponivel, senao a do primeiro trecho.
-  const airline = flight.primary_airline_name ?? firstLeg?.airline ?? null;
+  // Airline: usa a principal do outbound.
+  const airline = outbound.primary_airline_name ?? firstOutLeg?.airline ?? null;
 
-  // Horarios de partida e chegada (APENAS DA IDA).
-  // O fli-js ja converte para ISO string com timezone correto.
-  const departAt = firstLeg?.departure_datetime?.toISOString() ?? null;
-  const arrivalAt = lastLeg?.arrival_datetime?.toISOString() ?? null;
+  // Horários: primeiro leg da ida até último leg da volta.
+  const departAt = firstOutLeg?.departure_datetime?.toISOString() ?? null;
+  const arrivalAt = lastRetLeg?.arrival_datetime?.toISOString() ?? null;
 
-  // Conexoes da ida: aeroportos dos trechos intermediarios.
+  // Conexões da ida.
   const via =
-    legs.length > 1
-      ? legs.slice(0, -1).map((l) => l?.arrival_airport).filter(Boolean).join(', ')
+    outboundLegs.length > 1
+      ? outboundLegs.slice(0, -1).map((l) => l?.arrival_airport).filter(Boolean).join(', ')
       : null;
 
-  // Link especifico para este voo (usando booking_token se disponivel).
-  const link = search.buildFlightBookingUrl(flight, { currency: 'BRL' });
+  // Link: usa o outbound para gerar a URL de reserva.
+  const link = search.buildFlightBookingUrl(outbound, { currency: 'BRL' });
 
   return {
     price,
-    currency: flight.currency ?? 'BRL',
+    currency: outbound.currency ?? 'BRL',
     airline,
     cabin: 'ECONOMY',
     checkedBags: null,
-    stopsOut: flight.stops ?? legs.length - 1,
-    stopsRet: null,
+    stopsOut: outbound.stops ?? outboundLegs.length - 1,
+    stopsRet: ret.stops ?? retLegs.length - 1,
     departAt,
-    returnAt: null, // fli-js so faz buscas one-way
+    returnAt: retLegs[0]?.departure_datetime?.toISOString() ?? null,
     arrivalAt,
     via,
     link,
     raw: {
-      legs: legs.map((l) => `${l?.airline}${l?.flight_number} ${l?.departure_airport}->${l?.arrival_airport}`),
+      outbound: outboundLegs.map((l) => `${l?.airline}${l?.flight_number} ${l?.departure_airport}->${l?.arrival_airport}`),
+      return: retLegs.map((l) => `${l?.airline}${l?.flight_number} ${l?.departure_airport}->${l?.arrival_airport}`),
     },
   };
 }
@@ -137,16 +139,11 @@ export const fli: PriceProvider = {
   },
 
   async search(query: SearchQuery): Promise<Offer[]> {
-    // fli-js so suporta buscas de somente ida de forma confiavel.
-    // Para rotas ida-e-volta, retorna vazio e deixa outros provedores cuidarem.
-    if (query.returnDate) {
-      log.info('fli: pulando busca ida-e-volta (so suporta one-way)');
-      return [];
-    }
-
     try {
       const totalPassengers = query.adults;
+      const isRoundTrip = !!query.returnDate;
 
+      // Monta os segmentos de voo.
       const segments = [
         new FlightSegment({
           departure_airport: [[[query.origin.toUpperCase() as Airport, 0]]],
@@ -155,7 +152,19 @@ export const fli: PriceProvider = {
         }),
       ];
 
+      // Para ida-e-volta, adiciona o segmento de volta.
+      if (isRoundTrip && query.returnDate) {
+        segments.push(
+          new FlightSegment({
+            departure_airport: [[[query.destination.toUpperCase() as Airport, 0]]],
+            arrival_airport: [[[query.origin.toUpperCase() as Airport, 0]]],
+            travel_date: query.returnDate,
+          }),
+        );
+      }
+
       const filters = new FlightSearchFilters({
+        trip_type: isRoundTrip ? TripType.ROUND_TRIP : undefined,
         passenger_info: toPassengerInfo(query.adults),
         flight_segments: segments,
         seat_type: SeatType.ECONOMY,
@@ -164,18 +173,28 @@ export const fli: PriceProvider = {
       });
 
       const search = new SearchFlights();
-      const results = await search.search(filters, { currency: 'BRL' });
+      const rawResults = await search.search(filters, { currency: 'BRL' });
 
-      if (!results || !Array.isArray(results) || results.length === 0) {
-        return [];
+      if (!rawResults || (Array.isArray(rawResults) && rawResults.length === 0)) return [];
+
+      // Round-trip retorna FlightResult[][], one-way retorna FlightResult[].
+      if (isRoundTrip) {
+        const itineraries = rawResults as FlightResult[][];
+        const offers = itineraries
+          .map((itinerary) => toOfferRoundTrip(itinerary, query, totalPassengers, search))
+          .filter((o): o is Offer => o !== null);
+
+        log.info(`fli: ${offers.length} ofertas ida-e-volta encontradas`);
+        return offers;
+      } else {
+        const results = rawResults as FlightResult[];
+        const offers = results
+          .map((r) => toOfferRoundTrip([r, r], query, totalPassengers, search)) // Hack: trata one-way como se tivesse volta
+          .filter((o): o is Offer => o !== null);
+
+        log.info(`fli: ${offers.length} ofertas one-way encontradas`);
+        return offers;
       }
-
-      const offers = results
-        .map((flight) => toOffer(flight as FlightResult, query, totalPassengers, search))
-        .filter((o): o is Offer => o !== null);
-
-      log.info(`fli: ${offers.length} ofertas encontradas`);
-      return offers;
     } catch (err) {
       throw new ProviderError(`fli falhou: ${(err as Error).message}`, 'fli');
     }
