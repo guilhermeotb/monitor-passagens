@@ -2,6 +2,7 @@ import { config } from '../config';
 import { addDays, datesInclusive, nightsBetween } from '../domain/date-window';
 import { log } from '../logger';
 import { amadeus } from './amadeus';
+import { fli } from './fli';
 import { google } from './google';
 import { providerHealth } from './health';
 import { kiwi } from './kiwi';
@@ -15,6 +16,7 @@ const registry: Record<string, PriceProvider> = {
   kiwi,
   maxmilhas,
   google,
+  fli,
   travelpayouts,
   amadeus,
 };

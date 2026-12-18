@@ -21,7 +21,7 @@
   período de ± até 7 dias, ida ou ida-e-volta, filtros de escalas e bagagem, preço-limite).
 - Consulta os preços sozinho, de hora em hora ou em horários fixos (`node-cron`), e recupera as
   consultas perdidas enquanto o PC estava desligado.
-- Fontes: **Kiwi**, **MaxMilhas** e **Google Flights** (sem chave) e, opcionalmente,
+- Fontes: **Kiwi**, **MaxMilhas**, **Google Flights** e **Google Flights (fli)** (sem chave) e, opcionalmente,
   **Travelpayouts** e **Amadeus** (com chave). Modo `merge` (melhor preço entre todas) ou
   `failover`, com retentativas, `Retry-After` e suspensão temporária de fontes que falham.
 - Guarda o histórico de preços e avisa quando o preço fica abaixo do seu limite, cai X% desde a
@@ -116,9 +116,9 @@ obrigatória: sem configurar nada, o monitor usa Kiwi, MaxMilhas e Google Flight
 ## Tecnologias
 
 - **Backend:** Node.js, TypeScript, Fastify, TypeORM, SQLite (`better-sqlite3`) ou
-  MySQL 8 (`mysql2`), node-cron, dotenv, node-notifier
+  MySQL 8 (`mysql2`), node-cron, dotenv, node-notifier, zod
 - **Frontend:** React 19, Vite, Tailwind CSS 4
-- **Dados externos:** Kiwi, MaxMilhas, Google Flights, Travelpayouts, Amadeus, Banco Central
+- **Dados externos:** Kiwi, MaxMilhas, Google Flights (RPC + fli-js), Travelpayouts, Amadeus, Banco Central
   (PTAX/SGS), AwesomeAPI, Yahoo Finance, Mercado Bitcoin
 - **Alertas:** Telegram Bot API e notificações do Windows
 - **Qualidade:** node:test + tsx, ESLint (typescript-eslint, react-hooks)
@@ -149,6 +149,7 @@ Google Flights juntas e fica com o melhor preço entre elas.
 | **Kiwi** (padrão) | não | API GraphQL pública do site da Kiwi. Rápida (~1-3s), boa cobertura internacional. |
 | **MaxMilhas** (padrão) | não | API interna (BFF) do site. Consulta GOL, LATAM e Azul direto, ~5-10s. Costuma achar tarifa doméstica brasileira mais barata que a Kiwi. |
 | **Google Flights** (padrão) | não | Endpoint RPC interno da página do Google Voos. Traz tarifas publicadas por LATAM, GOL e Azul; o formato pode mudar sem aviso. |
+| **Google Flights (fli)** | não | [fli-js](https://github.com/punitarani/fli) — engenharia reversa do protocolo HTTP/Protobuf do Google Flights. Suporta apenas buscas one-way (sem ida-e-volta). Links específicos por voo via `buildFlightBookingUrl`. |
 | **Travelpayouts** | sim | [travelpayouts.com](https://www.travelpayouts.com) → API tokens. Preços de cache de buscas recentes. |
 | **Amadeus** | sim | [developers.amadeus.com](https://developers.amadeus.com) → Self-Service. Preços de GDS, quota mensal limitada. |
 
