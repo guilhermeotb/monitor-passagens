@@ -66,6 +66,7 @@ async function responder(token: string, chatId: string, texto: string): Promise<
       chat_id: chatId,
       text: parte,
       parse_mode: 'HTML',
+      disable_web_page_preview: true,
     });
   }
 }
