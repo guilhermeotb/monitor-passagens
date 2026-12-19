@@ -42,6 +42,7 @@
   Dois modos de funcionamento:
   - **GitHub Actions** (`npm run bot`): um ciclo por execução, roda a cada meia hora — sem PC ligado.
   - **Daemon local** (`npm run bot:daemon`): fica rodando continuamente, responde em tempo real (~5s de latência) — ideal para dispositivos sempre ligados (tablet, Raspberry Pi, Chromebook).
+  - **Mensagem por rota**: o comando `/checar` envia uma mensagem separada para cada rota consultada, facilitando a leitura no celular.
 - Notificação do Windows e **Telegram** (`npm run telegram` descobre o chat id e envia um teste).
 - Backup diário do banco com `mysqldump`, rotação de cópias e poda de ofertas antigas.
 - Pode iniciar junto com o Windows (Agendador de Tarefas ou pasta Startup).
@@ -120,7 +121,7 @@ obrigatória: sem configurar nada, o monitor usa Kiwi, MaxMilhas e Google Flight
 - **Backend:** Node.js, TypeScript, Fastify, TypeORM, SQLite (`better-sqlite3`) ou
   MySQL 8 (`mysql2`), node-cron, dotenv, node-notifier, zod
 - **Frontend:** React 19, Vite, Tailwind CSS 4
-- **Dados externos:** Kiwi, MaxMilhas, Google Flights (RPC + fli-js), Travelpayouts, Amadeus, Banco Central
+- **Dados externos:** Kiwi, MaxMilhas, Google Flights (RPC + fli-js vendored), Travelpayouts, Amadeus, Banco Central
   (PTAX/SGS), AwesomeAPI, Yahoo Finance, Mercado Bitcoin
 - **Alertas:** Telegram Bot API e notificações do Windows
 - **Qualidade:** node:test + tsx, ESLint (typescript-eslint, react-hooks)
