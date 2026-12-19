@@ -14,15 +14,18 @@
 
 import type { Airport, FlightResult } from '../lib/fli';
 import {
+  DateSearchFilters,
   FlightSearchFilters,
   FlightSegment,
   googleFlightsUrl,
   MaxStops,
+  SearchDates,
   SearchFlights,
   SeatType,
   SortBy,
   TripType,
   setSearchLogger,
+  type DatePrice,
 } from '../lib/fli';
 import { log } from '../logger';
 import { Offer, PriceProvider, ProviderError, SearchQuery } from './types';
@@ -49,6 +52,61 @@ function toMaxStops(maxStops?: number): MaxStops {
   if (maxStops === 0) return MaxStops.NON_STOP;
   if (maxStops === 1) return MaxStops.ONE_STOP_OR_FEWER;
   return MaxStops.TWO_OR_FEWER_STOPS;
+}
+
+/**
+ * Encontra a data mais barata em um intervalo usando SearchDates.
+ * 
+ * @param query Query de busca com departDate e departDateEnd
+ * @returns Data mais barata no formato YYYY-MM-DD, ou null se não encontrou
+ */
+async function findCheapestDate(query: SearchQuery): Promise<string | null> {
+  if (!query.departDateEnd || query.departDateEnd === query.departDate) {
+    return query.departDate; // Data fixa, não há intervalo
+  }
+
+  try {
+    const segments = [
+      new FlightSegment({
+        departure_airport: [[[query.origin.toUpperCase() as Airport, 0]]],
+        arrival_airport: [[[query.destination.toUpperCase() as Airport, 0]]],
+        travel_date: query.departDate, // Data inicial do intervalo
+      }),
+    ];
+
+    const filters = new DateSearchFilters({
+      trip_type: TripType.ONE_WAY,
+      passenger_info: toPassengerInfo(query.adults),
+      flight_segments: segments,
+      seat_type: SeatType.ECONOMY,
+      stops: toMaxStops(query.maxStops),
+      from_date: query.departDate,
+      to_date: query.departDateEnd,
+    });
+
+    const search = new SearchDates();
+    const prices = await search.search(filters, { currency: 'BRL' });
+
+    if (!prices || prices.length === 0) {
+      log.info(`fli: nenhuma data com preço encontrada em ${query.departDate}..${query.departDateEnd}`);
+      return null;
+    }
+
+    // Encontrar a data mais barata.
+    let cheapest = prices[0];
+    for (const price of prices) {
+      if (price.price < cheapest.price) {
+        cheapest = price;
+      }
+    }
+
+    const cheapestDate = cheapest.date[0].toISOString().slice(0, 10);
+    log.info(`fli: data mais barata encontrada: ${cheapestDate} (R$ ${cheapest.price})`);
+    return cheapestDate;
+  } catch (err) {
+    log.warn(`fli: erro ao buscar datas flexíveis: ${(err as Error).message}`);
+    return null;
+  }
 }
 
 /**
@@ -142,6 +200,26 @@ export const fli: PriceProvider = {
     try {
       const totalPassengers = query.adults;
       const isRoundTrip = !!query.returnDate;
+
+      // Se há intervalo de datas flexíveis, encontra a data mais barata primeiro.
+      let searchDate = query.departDate;
+      if (query.departDateEnd && query.departDateEnd !== query.departDate) {
+        log.info(`fli: buscando data mais barata em ${query.departDate}..${query.departDateEnd}`);
+        const cheapestDate = await findCheapestDate(query);
+        if (cheapestDate) {
+          searchDate = cheapestDate;
+          // Para ida-e-volta, mantém a duração da viagem.
+          if (isRoundTrip && query.returnDate) {
+            const diasEntre = new Date(query.returnDate).getTime() - new Date(query.departDate).getTime();
+            const novaRetorno = new Date(new Date(searchDate).getTime() + diasEntre);
+            query = {
+              ...query,
+              departDate: searchDate,
+              returnDate: novaRetorno.toISOString().slice(0, 10),
+            };
+          }
+        }
+      }
 
       // Monta os segmentos de voo.
       const segments = [
