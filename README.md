@@ -39,7 +39,9 @@
 
 - **Bot no Telegram** para operar tudo pelo celular: cadastrar rotas, consultar na
   hora, trocar o modo de alerta, agendar relatório diário, ver câmbio e status.
-  Um ciclo por execução; no GitHub Actions roda a cada meia hora — sem PC ligado.
+  Dois modos de funcionamento:
+  - **GitHub Actions** (`npm run bot`): um ciclo por execução, roda a cada meia hora — sem PC ligado.
+  - **Daemon local** (`npm run bot:daemon`): fica rodando continuamente, responde em tempo real (~5s de latência) — ideal para dispositivos sempre ligados (tablet, Raspberry Pi, Chromebook).
 - Notificação do Windows e **Telegram** (`npm run telegram` descobre o chat id e envia um teste).
 - Backup diário do banco com `mysqldump`, rotação de cópias e poda de ofertas antigas.
 - Pode iniciar junto com o Windows (Agendador de Tarefas ou pasta Startup).
