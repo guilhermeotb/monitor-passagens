@@ -90,6 +90,36 @@ async function tratarUpdate(token: string, update: Update): Promise<void> {
 
   log.info(`comando /${cmd.nome}`, cmd.args.join(' '));
   try {
+    // Tratamento especial para /checar: enviar mensagem por rota
+    if (cmd.nome === 'checar' && cmd.args[0] === undefined) {
+      log.info('=== CHECAR: MODO MENSAGEM-POR-ROTA ATIVO ===');
+      const rotas = await routeService.list();
+      const ativas = rotas.filter((r) => r.active === 1);
+      
+      if (ativas.length === 0) {
+        await responder(token, chatId, '🗺️ Nenhuma rota ativa. Cadastre uma com /rota.');
+        return;
+      }
+      
+      // Envia mensagem inicial
+      await responder(token, chatId, `🔍 Consultando ${ativas.length} rota(s)...`);
+      
+      // Processa cada rota e envia mensagem individual
+      for (const rota of ativas) {
+        try {
+          const resultado = await monitorService.checkRoute(rota);
+          const mensagem = formatarResultado([resultado]);
+          await responder(token, chatId, mensagem);
+        } catch (err) {
+          log.error(`erro ao consultar rota #${rota.id}`, err);
+          const erro = err instanceof Error ? err.message : 'falha sem detalhe';
+          await responder(token, chatId, `❌ rota #${rota.id}: ERRO — ${escaparHtml(erro)}`);
+        }
+      }
+      
+      return;
+    }
+    
     let resposta = await executar(cmd);
     if (semChat && (cmd.nome === 'start' || cmd.nome === 'ajuda' || cmd.nome === 'help')) {
       resposta += `\n\n🆔 Seu chat id: <code>${chatId}</code>\n🔐 Guarde no secret TELEGRAM_CHAT_ID para os alertas cairem aqui.`;

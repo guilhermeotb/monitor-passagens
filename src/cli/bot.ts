@@ -511,6 +511,7 @@ async function tratarUpdate(token: string, update: Update): Promise<void> {
   try {
     // Tratamento especial para /checar: enviar mensagem por rota
     if (cmd.nome === 'checar' && cmd.args[0] === undefined) {
+      log.info('=== CHECAR: MODO MENSAGEM-POR-ROTA ATIVO ===');
       const rotas = await routeService.list();
       const ativas = rotas.filter((r) => r.active === 1);
       
