@@ -80,49 +80,155 @@
 
 **Conclusão:** Sobra espaço, sem problemas.
 
-## Setup no Termux
+## Setup no Termux (Tutorial Completo)
 
 ### 1. Instalar Termux
+
+**Importante:** Baixe do **F-Droid**, não do Google Play!
+
 ```bash
-# Baixar APK do F-Droid (não Google Play!)
+# Opção A: Baixar APK direto do F-Droid
 # https://f-droid.org/packages/com.termux/
+
+# Opção B: Instalar F-Droid primeiro e buscar "Termux" na loja
 ```
 
-### 2. Atualizar pacotes
+### 2. Configurar Termux
+
 ```bash
+# Atualizar pacotes
 pkg update && pkg upgrade -y
-```
 
-### 3. Instalar Node.js e Git
-```bash
+# Instalar Node.js e Git
 pkg install nodejs-lts git -y
+
+# Verificar instalação
+node --version  # deve mostrar v20.x ou v22.x
+npm --version
 ```
 
-### 4. Clonar repositório
+### 3. Clonar o repositório
+
 ```bash
-git clone https://github.com/seu-usuario/monitor-passagens.git
+# Clonar
+git clone https://github.com/guilhermeotb/monitor-passagens.git
 cd monitor-passagens
-```
 
-### 5. Instalar dependências
-```bash
+# Instalar dependências
 npm install
 ```
 
-### 6. Configurar .env
+### 4. Configurar variáveis de ambiente
+
 ```bash
-cp .env.example .env
+# Criar arquivo .env
 nano .env
-# Adicionar TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID
 ```
 
-### 7. Manter acordado
+Adicione:
+```env
+TELEGRAM_BOT_TOKEN=seu_token_aqui
+TELEGRAM_CHAT_ID=seu_chat_id_aqui
+PROVIDER_ORDER=kiwi,maxmilhas,google,fli
+```
+
+**Como pegar o token:**
+1. Fale com @BotFather no Telegram
+2. `/newbot` ou `/token` para ver o token do bot existente
+3. `/mybots` → seu bot → API Token
+
+**Como pegar o chat_id:**
+1. Fale com @userinfobot no Telegram
+2. Ele te responde com seu ID
+
+### 5. Configurar para não ser morto pelo Android
+
+**No Termux:**
 ```bash
 # Impedir suspensão
 termux-wake-lock
+```
 
-# Rodar bot
-npm run bot
+**Nas configurações do Android:**
+1. Vá em **Configurações → Apps → Termux**
+2. **Bateria** → **Não otimizar** (ou "Permitir uso irrestrito")
+3. **Permitir atividade em segundo plano** → Ativado
+
+### 6. Rodar o bot
+
+```bash
+# Modo daemon (recomendado)
+npm run bot:daemon
+```
+
+O bot vai:
+- Conectar ao banco SQLite
+- Começar a ouvir mensagens do Telegram
+- Responder em ~5 segundos
+- Executar consultas agendadas automaticamente
+
+### 7. Manter rodando em background (opcional)
+
+**Opção A: Usar tmux (recomendado)**
+```bash
+# Instalar tmux
+pkg install tmux -y
+
+# Criar sessão
+tmux new -s bot
+
+# Rodar o bot
+npm run bot:daemon
+
+# Sair da sessão (sem parar o bot): Ctrl+B, depois D
+# Voltar depois: tmux attach -t bot
+```
+
+**Opção B: Usar nohup**
+```bash
+# Rodar em background
+nohup npm run bot:daemon > bot.log 2>&1 &
+
+# Ver logs
+tail -f bot.log
+
+# Parar
+pkill -f "tsx src/cli/bot-daemon"
+```
+
+### 8. Monitorar o bot
+
+```bash
+# Ver logs em tempo real
+tail -f ~/bot.log
+
+# Ver se está rodando
+ps aux | grep bot-daemon
+
+# Ver uso de recursos
+top -p $(pgrep -f bot-daemon)
+```
+
+### 9. Criar script de inicialização automática (opcional)
+
+```bash
+# Criar script
+nano ~/start-bot.sh
+```
+
+```bash
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/monitor-passagens
+termux-wake-lock
+npm run bot:daemon >> ~/bot.log 2>&1
+```
+
+```bash
+# Dar permissão
+chmod +x ~/start-bot.sh
+
+# Adicionar ao .bashrc para iniciar automaticamente
+echo "~/start-bot.sh &" >> ~/.bashrc
 ```
 
 ## Otimizações Recomendadas
@@ -160,6 +266,38 @@ Configurações → WiFi → Avançado → Manter WiFi sempre ativo
 ### 3. Router com USB (OpenWrt)
 - **Vantagens:** sempre ligado, baixo consumo
 - **Desvantagens:** limitado, precisa conhecimento técnico
+
+## Troubleshooting
+
+**Bot parou de responder?**
+```bash
+# Verificar se está rodando
+ps aux | grep bot-daemon
+
+# Se não estiver, reiniciar
+cd ~/monitor-passagens
+npm run bot:daemon
+```
+
+**Erro de permissão?**
+```bash
+# Dar permissão de armazenamento
+termux-setup-storage
+```
+
+**Bateria acabando?**
+- Mantenha o tablet carregado
+- Desative WiFi quando não estiver usando
+- Reduza o brilho da tela
+
+**WiFi caiu?**
+- O bot tenta reconectar automaticamente
+- Se não reconectar, reinicie o Termux
+
+**Termux fechado pelo Android?**
+- Configure "Não otimizar bateria" nas configurações
+- Use `termux-wake-lock`
+- Mantenha o Termux aberto na tela recente (swipe down)
 
 ## Riscos e Mitigações
 
@@ -225,6 +363,21 @@ fi
 - **Mensal:** Verificar logs, reiniciar se necessário
 - **Trimestral:** Limpar cache, verificar temperatura
 - **Anual:** Revisar segurança, atualizar dependências
+
+## Checklist Final
+
+- [ ] Termux instalado do F-Droid
+- [ ] Node.js e Git instalados (`pkg install nodejs-lts git`)
+- [ ] Repositório clonado (`git clone ...`)
+- [ ] Dependências instaladas (`npm install`)
+- [ ] `.env` configurado com token e chat_id
+- [ ] `termux-wake-lock` ativado
+- [ ] Bateria não otimizada nas configurações do Android
+- [ ] Bot rodando (`npm run bot:daemon`)
+- [ ] Testou enviando `/checar` no Telegram
+- [ ] (Opcional) Script de inicialização automática criado
+
+**Tempo total estimado:** ~20-30 minutos
 
 ---
 
