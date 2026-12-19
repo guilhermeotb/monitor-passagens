@@ -20,6 +20,7 @@
     "compactar": "tsx src/cli/compactar.ts",
     "telegram": "tsx src/cli/telegram.ts",
     "bot": "tsx src/cli/bot.ts",
+    "bot:daemon": "tsx src/cli/bot-daemon.ts",
     "comparar": "tsx src/cli/comparar.ts",
     "backtest-cambio": "tsx src/cli/backtest-cambio.ts",
     "install-startup": "powershell -ExecutionPolicy Bypass -File scripts/install-startup.ps1",
